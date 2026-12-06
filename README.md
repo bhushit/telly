@@ -43,40 +43,65 @@ Watching is only part of what a screen this size can do. Telly is meant to grow 
 | **Ambient** | **Settings** |
 | ![The ambient screen: a full-screen painting from The Met, with its title, the time and the weather](docs/screenshots/ambient.jpg) | ![Settings: Telly on the left, grouped rows on the right](docs/screenshots/settings.jpg) |
 
-## Requirements
+## Set it up
 
-- An Android TV or Google TV device running Android 8 or later, with [wireless debugging](https://developer.android.com/training/tv/start/hardware#adb) on. Telly is developed on an onn 4K Pro (Google TV 14).
-- JDK 17 and the Android SDK (Android Studio, or the command-line tools).
-- A free [TMDB API read access token](https://developer.themoviedb.org/docs/getting-started). Without it Telly still works as a launcher, with no recommendations.
-- Recommendations and availability are US-only for now.
+You don't need to know adb or Android builds. As with [CleanYourTV](https://github.com/Gathin23/cleanyourtv), a coding agent on your computer does the setup. You flip a switch on the TV and paste a prompt. Then you answer a few questions while the agent builds Telly, installs it, and checks each step on your TV.
 
-Telly is sideloaded with adb. There's no store listing, no account and no tracking.
+**You'll need:**
 
-## Build and install
+- An Android TV or Google TV device on Android 8 or later. Telly is developed on an onn 4K Pro (Google TV 14).
+- A computer on the same Wi-Fi, with a coding agent that can run commands, such as [Claude Code](https://claude.com/claude-code), [Codex](https://github.com/openai/codex) or [Gemini CLI](https://github.com/google-gemini/gemini-cli). The agent installs the build tools if they're missing, after asking you.
+- A free [TMDB API read access token](https://developer.themoviedb.org/docs/getting-started) for picks, search and artwork. Without one, Telly still works as a launcher.
 
-Settings are read from the environment at build time. A convenient place for them is `~/.config/telly/env`:
+Recommendations and availability are US-only for now.
+
+| Step | What to do |
+|---|---|
+| **1. On the TV** | Turn on developer options. Go to Settings → System → About and press OK on **Android TV OS build** seven times (on older Android TV, Settings → Device Preferences → About → **Build**). Then in Developer options, turn on **USB debugging**, plus **Network debugging** or **Wireless debugging** if your TV has either. |
+| **2. On your computer** | Run `git clone https://github.com/bhushit/telly`, open the folder in your agent, and paste in [`PROMPT.md`](PROMPT.md). |
+| **3. Follow along** | Accept "Allow debugging?" on the TV when the agent says to. Paste your TMDB token into the file the agent sets up, so it never goes into the chat, and answer its questions. |
+| **4. Turn debugging off** | Once Telly works, go back to Developer options and turn **USB debugging**, **Network debugging** and **Wireless debugging** off. Telly keeps working, and your TV stops accepting debugging connections from the network. |
+
+Leave debugging off. Some later jobs need it on for a few minutes: updating Telly, turning the Home button back on after Telly was force-stopped, or removing Telly. Turn it on, ask your agent, then turn it off again.
+
+Telly is sideloaded. There's no store listing, no account and no tracking.
+
+### How Telly becomes Home
+
+On Google TV, the stock launcher can't simply be replaced. While it's enabled it always wins, and disabling it breaks voice search, the remote's settings button and more. So Telly keeps it, and adds a small accessibility helper (`HomeRedirect`) that watches for Google's home screen and opens Telly in its place. It never filters keys and never reads the screen. To turn it off, use Telly's Settings → Home Button, or Android Settings → Accessibility.
+
+### Removing Telly
+
+With debugging on, run `adb -s $TV uninstall dev.couch.home`. Google TV's own home screen comes straight back. Telly changes nothing else on the TV. Then turn debugging off again.
+
+### Doing it by hand
+
+<details>
+<summary>The commands the agent runs, if you'd rather run them yourself</summary>
+
+<br>
+
+You'll need JDK 17 and the Android SDK (platform 34). Settings are read from the environment at build time. Put them in `~/.config/telly/env`:
 
 ```sh
-TMDB_READ_ACCESS_TOKEN=eyJ...                       # required for recommendations
+TMDB_READ_ACCESS_TOKEN=eyJ...                           # for picks, search and artwork
 TELLY_CLIPS_URL=http://your-mac.local:8787/clips.json   # optional: the Watch Later feed from tools/clips
 ```
 
-Then build, connect to the TV and install:
+Build, connect to the TV and install:
 
 ```sh
 set -a; source ~/.config/telly/env; set +a
 ./gradlew testDebugUnitTest assembleRelease
 
-export TV=192.168.1.50:5555          # your TV's address, from its wireless debugging screen
+export TV=192.168.1.50:5555          # your TV's address
 adb connect $TV
 adb -s $TV install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Release builds are signed with the debug key, since Telly is sideloaded rather than published.
 
-### One-time setup on the TV
-
-Continue Watching and local weather each have an **Allow** row in Telly's Settings. The rest is granted over adb, once:
+Grant Telly what it needs, once:
 
 ```sh
 # Which apps you use most, to fill Home before you arrange it
@@ -85,13 +110,15 @@ adb -s $TV shell appops set dev.couch.home GET_USAGE_STATS allow
 # What's playing in other apps (titles only, from their media sessions; notifications are never read)
 adb -s $TV shell cmd notification allow_listener dev.couch.home/dev.couch.home.NowPlayingListener
 
-# Make the Home button open Telly
-adb -s $TV shell 'settings put secure enabled_accessibility_services dev.couch.home/dev.couch.home.HomeRedirect; settings put secure accessibility_enabled 1'
+# Make the Home button open Telly, keeping any other accessibility services you use
+adb -s $TV shell 'h=dev.couch.home/dev.couch.home.HomeRedirect; cur=$(settings get secure enabled_accessibility_services); case "$cur" in *$h*) ;; null|"") settings put secure enabled_accessibility_services $h ;; *) settings put secure enabled_accessibility_services "$cur:$h" ;; esac; settings put secure accessibility_enabled 1'
 ```
 
-**How Telly becomes Home.** On Google TV the stock launcher can't simply be replaced: while it's enabled it always wins, and disabling it breaks voice search, the remote's settings button and more. So Telly keeps it and adds a small accessibility helper (`HomeRedirect`) that watches for Google's home screen and opens Telly in its place. It never filters keys and never reads the screen. To turn it off, use Android Settings → Accessibility, or Telly's Settings → Home Button.
+Continue Watching and local weather each have an **Allow** row in Telly's Settings. Force-stopping Telly turns the Home helper off, because Android does this to any accessibility service. If that happens, run the last command again.
 
-Force-stopping Telly turns the helper off (Android does this to any accessibility service). Run the last command again if that happens.
+When you're done, `adb disconnect` and turn debugging off on the TV.
+
+</details>
 
 ## How it fits together
 
@@ -104,6 +131,7 @@ design/reference/    measurements of the Apple TV app screens Telly borrows from
 docs/                ideas, gaps against other launchers, early notes, screenshots
 DESIGN.md            the design rules: type ladder, layout grid, focus and motion
 AGENTS.md            how to work on Telly, for people and coding agents alike
+PROMPT.md            the prompt that has a coding agent set Telly up on your TV
 ```
 
 The TV app stays thin on purpose. Anything heavy (identifying clips, curating art) runs on a Mac at home or a server, and the TV pulls the finished result.

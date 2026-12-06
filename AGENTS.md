@@ -1,6 +1,6 @@
 # Telly: guide for coding agents
 
-Telly is an Android TV launcher (package `dev.couch.home`; the code still uses its first name, Couch). It's developed on an onn 4K Pro running Google TV 14. The [README](README.md) covers what it is and how to build it. This file covers how to work on it.
+Telly is an Android TV launcher (package `dev.couch.home`; the code still uses its first name, Couch). It's developed on an onn 4K Pro running Google TV 14. The [README](README.md) covers what it is and how to build it. This file covers how to work on it. If you've been asked to set Telly up on someone's TV, follow [`PROMPT.md`](PROMPT.md).
 
 The commands below address the TV through `$TV`, its adb address (for example `export TV=192.168.1.50:5555`).
 
@@ -37,7 +37,8 @@ Both survive app updates (`install -r`) and restarts.
 - **Now playing.** Telly reads what other apps report is playing (`NowPlayingListener`). After a fresh install, grant it again:
   `adb -s $TV shell cmd notification allow_listener dev.couch.home/dev.couch.home.NowPlayingListener`
 - **Telly as Home.** `HomeRedirect` opens Telly whenever Google TV's home screen comes up (the Home button, Back out of an app, a restart). Google's launcher stays enabled, because disabling it breaks voice search on Google TV. Enable it with:
-  `adb -s $TV shell 'settings put secure enabled_accessibility_services dev.couch.home/dev.couch.home.HomeRedirect; settings put secure accessibility_enabled 1'`
+  `adb -s $TV shell 'h=dev.couch.home/dev.couch.home.HomeRedirect; cur=$(settings get secure enabled_accessibility_services); case "$cur" in *$h*) ;; null|"") settings put secure enabled_accessibility_services $h ;; *) settings put secure enabled_accessibility_services "$cur:$h" ;; esac; settings put secure accessibility_enabled 1'`
+  This adds the helper to any accessibility services already on, instead of replacing them.
   **Never `am force-stop dev.couch.home`**: Android turns the helper off when its app is force-stopped. If it happens, run the command above again. Telly's Settings → Home Button shows whether it's on.
 
 ## Diagnostics on the TV
