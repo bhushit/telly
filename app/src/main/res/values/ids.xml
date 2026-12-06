@@ -7,4 +7,6 @@
     <item name="tile_pressed" type="id" />
     <item name="tv_paint" type="id" />
     <item name="search_section" type="id" />
+    <!-- Watch History: art an app gave a card, used when TMDB has no poster. -->
+    <item name="history_art" type="id" />
 </resources>

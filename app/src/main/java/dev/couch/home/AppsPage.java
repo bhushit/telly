@@ -20,7 +20,7 @@ import android.widget.TextView;
 final class AppsPage extends FrameLayout {
     private static final int COLUMNS = 6;
     static final String STORE = "couch:store", SETTINGS = "couch:settings", SEARCH = "couch:search-page",
-            PICK = "couch:pick-tonight";
+            PICK = "couch:pick-tonight", HISTORY = "couch:watch-history";
 
     private final HomeScreen owner;
     private final ScrollView scroll;
@@ -92,7 +92,8 @@ final class AppsPage extends FrameLayout {
         column.addView(couchGrid, gridParams(12 - Tv.RING));
         couchGrid.addView(utility(R.drawable.ic_search, "Search", SEARCH, 0), 0);
         couchGrid.addView(utility(R.drawable.ic_pick, "Pick Tonight", PICK, 1), 1);
-        couchGrid.addView(utility(R.drawable.ic_gear, "Settings", SETTINGS, 2), 2);
+        couchGrid.addView(utility(R.drawable.ic_history, "Watch History", HISTORY, 2), 2);
+        couchGrid.addView(utility(R.drawable.ic_gear, "Settings", SETTINGS, 3), 3);
     }
 
     // ---------------------------------------------------------------- content

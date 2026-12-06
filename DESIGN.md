@@ -79,7 +79,7 @@ Nothing on screen should pop in or snap. Durations and easing live in `Tv` (`QUI
 
 Full-screen pages share one frame: `Tv.pageBackground()`, a `PAGE` title at the inset (`PAGE_TOP` from the top), and sections with `HEADER` labels. Back returns to the page you came from, with focus on the tile that opened it.
 
-- **Apps** has three sections. *On Home* is a 6-column grid in Home's order. *More Apps* lists everything else alphabetically and ends with **Get More Apps** (the Play Store). *Telly* holds Search, Settings, Pick Tonight and Briefing. The Play Store and Android Settings apps aren't listed separately, because those tiles stand in for them. Tiles are the same as Home's (`Tiles.app`) at the same size and grid. Rows that scroll off the top fade into the page. A quiet `LABEL` hint at the top right says "Hold OK on an app for options".
+- **Apps** has three sections. *On Home* is a 6-column grid in Home's order. *More Apps* lists everything else alphabetically and ends with **Get More Apps** (the Play Store). *Telly* holds Search, Pick Tonight, Watch History and Settings. The Play Store and Android Settings apps aren't listed separately, because those tiles stand in for them. Tiles are the same as Home's (`Tiles.app`) at the same size and grid. Rows that scroll off the top fade into the page. A quiet `LABEL` hint at the top right says "Hold OK on an app for options".
 - **Settings** follows tvOS: the mark and version on the left, and grouped rows on the right (`LABEL` group names). Each row has its name in `ROW`, its current value in `BODY`, and › when it goes somewhere. Rows rest on faint glass and fill white on focus. Credits go at the bottom of the list, never floating.
 
 ## Telly as Home
@@ -145,6 +145,18 @@ A screen for choosing what to watch: trailers play one after another, as in the 
 - The bookmark is filled for anything on Watch Later. On a title that isn't, it saves it (the same list as the hero's bookmark). On one that is, it takes it off: a saved title is unsaved, and a clip or Reel is hidden on this TV, as *Remove from Watch Later* does on Home. OK on an Up Next card plays it. Fast-forward and rewind on the remote skip; play/pause pauses.
 - **Nothing is drawn over the player.** YouTube shows its title, a pause button and its logo for about 3 s whenever playback starts, so each trailer warms up muted and hidden for those seconds (`WARM_MS`), then appears with sound. The still holds the box meanwhile. Trailers therefore open a few seconds in, past the studio cards, and move on 6 s before the end, before the credits, release date and YouTube's suggestions. The next trailer warms up while the current one plays, so Next takes about half a second.
 - Sound is on. Trailers keep the screen awake, and stop after 20 minutes without a key press.
+
+## Watch History
+
+What this TV has watched, from the watch history Telly keeps (`History`, `Viewing`; see AGENTS.md). Opened from Apps → Telly → **Watch History** (`HistoryActivity`, mark `ic_history`). It isn't on Home.
+
+- **Layout.** The `PAGE` title at the inset, a quiet `LABEL` hint at the top right ("Press OK for each viewing"), then a row per month, newest first. Each month's `HEADER` carries its total in `DETAIL` ("December · 16 h"); another year adds the year ("October 2025").
+- **A card is a title that month**, not a viewing: a binge is one card ("Abbott Elementary", "6 episodes · Dec 3"). All of a month's YouTube is one card ("1 video · 3 Shorts"), and each app's viewing we couldn't name is one card ("2 viewings, not named"), so nothing watched is hidden.
+- **Cards are portrait posters**, as in Search (`POSTER`, artwork only, lift 1.08, no ring). Posters come from TMDB by title, looked up once and remembered; without one, the app's own art, else the title typeset. YouTube and unnamed cards show the app's TV banner (its Home tile art) across the card, on the banner's own top and bottom colours so the card reads as one. A title left partway shows the inset progress bar over a short shade, as Continue Watching cards do. Beneath the focused card: its name, then the service mark and what was watched with the date.
+- **Rows** run to the screen's left edge with faces starting at the inset. The focused card keeps a poster's width clear of the right margin, so its caption fits whole and the next card peeks. Up and Down move to the nearest card in the next month; the page scrolls a month at a time so the month's header sits at the top.
+- **OK opens the viewings** behind the card in a side sheet at the right (`SHEET` 380 dp, `Tv.panel`), newest first: what it was in `ROW` ("S1 E6", a video's title and channel), then when, how long, finished or how far, and the app in `DETAIL`. Rows fill white on focus, like Settings. Generic episode names ("Episode 3", "Chapter 10") are left off. Left or Back closes the sheet.
+- **OK on a viewing** offers *Remove from Watch History* (`TvMenu`) for one that's wrong. A toast confirms it, and the page rebuilds when the sheet closes. A removal is a line added to the history, never an edit.
+- With nothing yet: "Nothing yet. Shows, films and videos watched on this TV appear here a minute after they end."
 
 ## Changing Home: the app menu and Move
 

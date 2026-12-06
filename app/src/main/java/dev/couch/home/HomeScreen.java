@@ -306,6 +306,9 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
             case AppsPage.PICK:
                 host.start(new Intent(ctx, PickerActivity.class));
                 break;
+            case AppsPage.HISTORY:
+                host.start(new Intent(ctx, HistoryActivity.class));
+                break;
             case AppsPage.STORE:
                 Intent store = ctx.getPackageManager().getLeanbackLaunchIntentForPackage("com.android.vending");
                 if (store == null)

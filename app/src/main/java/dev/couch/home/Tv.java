@@ -48,6 +48,8 @@ final class Tv {
     static final int PLAYER_BACKGROUND = 0xFF000000;
     /** Pick Tonight: the trailer box's width (16:9), and the text column beside it. */
     static final int PREVIEW = 496, PREVIEW_COPY = 320;
+    /** A side sheet listing a card's items, such as Watch History's viewings of one show. */
+    static final int SHEET = 380;
 
     /** Face width when {@code count} faces exactly span the column between the insets. */
     static int faceWidth(int screenWidthDp, int count) {

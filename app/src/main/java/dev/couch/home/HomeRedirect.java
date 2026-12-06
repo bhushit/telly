@@ -34,6 +34,8 @@ public final class HomeRedirect extends AccessibilityService {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private String lastWindow = "";
+    /** The running helper, for {@link #readTitle}; null while it is off. Touched on the main thread only. */
+    private static HomeRedirect running;
     private final Runnable recheck = () -> {
         if (GOOGLE_HOME.equals(lastWindow) && !HomeActivity.inFront) openCouch("again");
     };
@@ -71,6 +73,7 @@ public final class HomeRedirect extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        running = this;
         main.postDelayed(() -> {
             if (!HomeActivity.inFront && GOOGLE_HOME.equals(frontScreen())) openCouch("connected");
         }, 1500);
@@ -101,8 +104,49 @@ public final class HomeRedirect extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        if (running == this) running = null;
         main.removeCallbacks(recheck);
         super.onDestroy();
+    }
+
+    /**
+     * For the watch history: reads what an app's player labels itself, for apps that name nothing in their playback
+     * session (Apple TV shows "S4, E10 · Being Alive, Ted Lasso"). Called by {@link NowPlayingListener} only when that
+     * app starts, pauses or changes item, and only reads the screen if that app is the one in front. Main thread.
+     */
+    static void readTitle(String pkg) {
+        HomeRedirect me = running;
+        if (me == null) return;
+        android.view.accessibility.AccessibilityNodeInfo root;
+        try {
+            root = me.getRootInActiveWindow();
+        } catch (RuntimeException e) {
+            return;
+        }
+        if (root == null || root.getPackageName() == null || !pkg.contentEquals(root.getPackageName())) return;
+        java.util.ArrayDeque<android.view.accessibility.AccessibilityNodeInfo> queue = new java.util.ArrayDeque<>();
+        queue.add(root);
+        int seen = 0;
+        String hint = null;
+        while (!queue.isEmpty() && seen++ < 600) {
+            android.view.accessibility.AccessibilityNodeInfo n = queue.poll();
+            for (CharSequence label : new CharSequence[]{n.getContentDescription(), n.getText()}) {
+                if (label == null) continue;
+                Object[] t = Viewing.parseApplePlayer(label.toString());
+                if (t != null) {
+                    Log.i(TAG, "screen title: " + label);
+                    History.get(me).screenTitle(pkg, (String) t[0], (Integer) t[1], (Integer) t[2], (String) t[3]);
+                    return;
+                }
+                if (hint == null && label.toString().contains(" · ")) hint = label.toString();
+            }
+            for (int i = 0; i < n.getChildCount(); i++) {
+                android.view.accessibility.AccessibilityNodeInfo c = n.getChild(i);
+                if (c != null) queue.add(c);
+            }
+        }
+        // Titles aren't logged unless they match; a near miss shows its shape so a new label format can be added.
+        Log.i(TAG, "screen title: none in " + seen + " elements" + (hint == null ? "" : ", nearest: " + hint));
     }
 
     /** Whether the helper is turned on in Android's accessibility settings. */

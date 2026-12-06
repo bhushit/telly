@@ -443,6 +443,7 @@ public final class PickerActivity extends Activity {
      */
     private void alreadyWatched(Discovery.Pick p) {
         signal("already_watched", p);
+        History.mark(this, p, "pick_tonight");
         seen.add(p.key);
         prefs().edit().putStringSet("watched", new java.util.HashSet<>(seen)).apply();
         drop(p, "Marked " + p.title + " as watched");

@@ -44,7 +44,9 @@ Both survive app updates (`install -r`) and restarts.
 ## Diagnostics on the TV
 
 Release builds keep Telly's files private, so ask Telly to print what it sees to logcat:
-`adb -s $TV shell am broadcast -a dev.couch.home.DUMP -n dev.couch.home/.DumpReceiver`, then `adb -s $TV logcat -d -s CouchDump:I`. It lists every Continue Watching entry the apps publish and why each is shown or not, plus a per-app summary of the now-playing log.
+`adb -s $TV shell am broadcast -a dev.couch.home.DUMP -n dev.couch.home/.DumpReceiver`, then `adb -s $TV logcat -d -s CouchDump:I`. It lists every Continue Watching entry the apps publish and why each is shown or not, the watch history (what's being watched now, then the latest entries), plus a per-app summary of the now-playing log.
+
+The watch history (`History`, `Viewing`) lives in `files/history.jsonl` on the TV and is built from what other apps report is playing, Continue Watching and, for Apple TV, its player's on-screen label (read by `HomeRedirect`). To rebuild it from the raw playback log after changing how sessions are read, add `--ez rebuild_history true` to the broadcast above, then dump again.
 
 ## Verify on the TV before saying it's done
 

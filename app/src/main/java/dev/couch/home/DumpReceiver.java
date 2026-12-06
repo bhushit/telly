@@ -23,6 +23,11 @@ public final class DumpReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
+        // While history is young: {@code --ez rebuild_history true} rebuilds it from the raw log, then dump again.
+        if (intent.getBooleanExtra("rebuild_history", false)) {
+            History.get(ctx).rebuild();
+            return;
+        }
         PendingResult pending = goAsync();
         new Thread(() -> {
             try {
@@ -45,13 +50,16 @@ public final class DumpReceiver extends BroadcastReceiver {
             else if (HiddenWatch.hidden(hidden, it)) why = "removed by viewer";
             else if (it.type != WatchItem.TYPE_CONTINUE && it.type != WatchItem.TYPE_NEXT) why = "type not shown";
             else why = "SHOWN";
-            Log.i(TAG, String.format(java.util.Locale.US, "  %s | type=%d | %s | S%s E%s | %s | %d%% of %d | %.1f days ago | %s",
+            Log.i(TAG, String.format(java.util.Locale.US, "  %s | type=%d | %s | S%s E%s | %s | %d%% of %d | %.1f days ago (%s) | %s",
                     it.pkg, it.type, it.title, it.season, it.episode, it.episodeTitle,
                     it.durationMs > 0 ? Math.round(100f * Math.max(0, it.positionMs) / it.durationMs) : -1,
                     it.durationMs,
-                    it.lastEngagementMs > 0 ? (now - it.lastEngagementMs) / 86_400_000f : -1f, why));
+                    it.lastEngagementMs > 0 ? (now - it.lastEngagementMs) / 86_400_000f : -1f,
+                    new java.text.SimpleDateFormat("MMM d HH:mm:ss", java.util.Locale.US).format(new java.util.Date(it.lastEngagementMs)),
+                    why));
         }
         dumpSignals(ctx);
+        dumpHistory(ctx);
         File f = new File(ctx.getFilesDir(), "now_playing.jsonl");
         Log.i(TAG, "now playing: " + (f.exists() ? f.length() + " bytes" : "no file"));
         if (!f.exists()) return;
@@ -95,6 +103,39 @@ public final class DumpReceiver extends BroadcastReceiver {
             if (t != null) for (String title : t) Log.i(TAG, "      " + title);
         }
         for (String line : tail) Log.i(TAG, "np " + line);
+    }
+
+    /** The watch history, folded: how many entries, then the latest 60 by start, one line each. */
+    private static void dumpHistory(Context ctx) {
+        File f = History.file(ctx);
+        List<org.json.JSONObject> all = History.read(ctx);
+        Log.i(TAG, "history: " + (f.exists() ? f.length() + " bytes, " : "no file, ") + all.size() + " entries");
+        for (String line : History.get(ctx).describe()) Log.i(TAG, "  " + line);
+        java.text.SimpleDateFormat when = new java.text.SimpleDateFormat("MMM d HH:mm", java.util.Locale.US);
+        all.sort((x, y) -> Long.compare(x.optLong("start", x.optLong("t")), y.optLong("start", y.optLong("t"))));
+        for (org.json.JSONObject j : all.subList(Math.max(0, all.size() - 60), all.size())) {
+            if ("marked".equals(j.optString("type"))) {
+                Log.i(TAG, "  " + when.format(new java.util.Date(j.optLong("t"))) + " | marked watched | " + j.optString("title"));
+                continue;
+            }
+            String ep = j.has("episode") ? " S" + j.optInt("season") + "E" + j.optInt("episode") : "";
+            String epName = j.optString("episode_title", "");
+            Log.i(TAG, String.format(java.util.Locale.US, "  %s | %s | %s%s%s%s | %s | played %dm | %s→%s of %s | %s%s",
+                    when.format(new java.util.Date(j.optLong("start"))), j.optString("app"),
+                    j.optString("title", "(unnamed)"), ep, epName.isEmpty() ? "" : " \"" + epName + "\"",
+                    j.has("channel") ? " · " + j.optString("channel") : "",
+                    j.optString("kind"), j.optLong("played_ms") / 60000, clock(j.optLong("from_ms", -1)),
+                    clock(j.optLong("to_ms", -1)), clock(j.optLong("duration_ms", -1)),
+                    j.optBoolean("finished") ? "finished" : "partway", " · by " + j.optString("named_by")
+                            + (j.optBoolean("backfill") ? " · backfill" : "")));
+        }
+    }
+
+    private static String clock(long ms) {
+        if (ms < 0) return "?";
+        long s = ms / 1000;
+        return s >= 3600 ? String.format(java.util.Locale.US, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+                : String.format(java.util.Locale.US, "%d:%02d", s / 60, s % 60);
     }
 
     /** Telly's own activity log (Signals): counts per event, then the latest few lines. */
