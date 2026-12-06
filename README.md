@@ -3,15 +3,29 @@
 </p>
 
 <p align="center">
-  <b>A calm, Apple TV–style home screen for Google TV.</b><br>
-  Your apps, what you're watching, and what's worth watching tonight, with artwork in place of ads.
+  <b>The biggest screen in your home, made yours.</b><br>
+  A home screen for Android TV and Google TV that gets you to something worth watching, wherever it streams, and puts the rest of the screen to good use.
 </p>
 
 ![Telly's Home: a full-screen title from this week's picks, with Watch, Trailer and Save, above the row of apps](docs/screenshots/home.jpg)
 
-Telly replaces the Google TV home screen with one that borrows its look and manners from the Apple TV app: full-screen artwork, one quiet row of your apps, rows you can actually read from the sofa, and focus that moves without a single flash. It runs on any Android TV or Google TV device, and was built on an onn 4K Pro.
+The TV is the biggest screen in most homes, and its home screen gets the least care. The one it ships with is built to sell: sponsored rows, apps you never asked for, and every service nudging you toward its own shows. Finding something to watch takes longer than it should.
 
-It's a personal project, sideloaded with adb, with no store listing, no account and no tracking.
+Telly replaces it with a home screen that works for you. It runs on any Android TV or Google TV device, was built on an onn 4K Pro, and borrows its look and manners from the Apple TV app: full-screen artwork, one quiet row of your apps, and rows you can read from the sofa.
+
+Telly started inside [CleanYourTV](https://github.com/Gathin23/cleanyourtv), the open-source project that strips the ads and bloatware from Android TVs, and builds on its research. If your TV still needs cleaning up, start there.
+
+## Why Telly
+
+- **It's neutral.** Every streaming app promotes its own catalogue. Telly works for none of them: its picks are what people are watching across the internet this week, filtered to the services you actually have.
+- **It answers "where can I watch this?"** Heard about a show? Search tells you which of your apps has it, whether it's included or only to rent or buy, and when it's on a service you don't pay for.
+- **It gets you watching sooner.** What you're in the middle of, what you saved for later and the apps you use are all on one screen, in the order you'd reach for them.
+- **It's more than a menu.** When nothing's playing, the screen becomes a painting from The Met's collection, with the time and the weather.
+- **It's yours.** Open source, one small app with no dependencies, and designed to be changed.
+
+## Where it's going
+
+Watching is only part of what a screen this size can do. Telly is meant to grow into the home screen for the rest of it too: films from more sources, more scenery and art, and small apps of its own for things like music and the news, showing what you want to see, the way you want to see it. None of that is built yet. The ideas, and what we know about each, are in [`docs/IDEAS.md`](docs/IDEAS.md).
 
 ## What it does
 
@@ -35,6 +49,8 @@ It's a personal project, sideloaded with adb, with no store listing, no account 
 - JDK 17 and the Android SDK (Android Studio, or the command-line tools).
 - A free [TMDB API read access token](https://developer.themoviedb.org/docs/getting-started). Without it Telly still works as a launcher, with no recommendations.
 - Recommendations and availability are US-only for now.
+
+Telly is sideloaded with adb. There's no store listing, no account and no tracking.
 
 ## Build and install
 
