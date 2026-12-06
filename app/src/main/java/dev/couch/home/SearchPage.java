@@ -695,7 +695,7 @@ final class SearchPage extends FrameLayout {
      * A poster, artwork only. Its title and where it streams appear beneath it while focused, in space the row
      * reserves, so nothing shifts. The caption may run wider than the poster: only one shows at a time.
      */
-    private View poster(String key, String title, String image, Discovery.Service service, String note,
+    private View poster(String key, String title, String image, Service service, String note,
                         int section, Runnable press) {
         Context ctx = getContext();
         LinearLayout column = new LinearLayout(ctx);

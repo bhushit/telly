@@ -1077,9 +1077,9 @@ final class CinemaHome extends FrameLayout {
         line.setPadding(0, dp(5), 0, 0);
         ImageView mark = new ImageView(getContext());
         if (pkg != null) {
-            mark.setImageDrawable(AppsRepo.iconOf(getContext(), pkg));
-            for (Discovery.Service service : Discovery.Service.values())
-                if (service.pkg.equals(pkg)) mark.setImageResource(service.icon);
+            Service service = Service.ofPackage(pkg);
+            if (service != null) mark.setImageResource(service.icon);
+            else mark.setImageDrawable(AppsRepo.iconOf(getContext(), pkg));
         } else {
             mark.setVisibility(GONE);
         }

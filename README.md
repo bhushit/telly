@@ -148,7 +148,7 @@ Meet [Telly](design/telly/README.md), the little TV in the icon.
 
 ## Contributing
 
-Issues and pull requests are welcome. Before changing a screen, read [`DESIGN.md`](DESIGN.md) and check the change on a real TV: [`AGENTS.md`](AGENTS.md) explains how, including the [`tv-check`](.claude/skills/tv-check/SKILL.md) routine coding agents follow. Ideas we've discussed but not built are in [`docs/IDEAS.md`](docs/IDEAS.md).
+Issues and pull requests are welcome. Before changing a screen, read [`DESIGN.md`](DESIGN.md) and check the change on a real TV: [`AGENTS.md`](AGENTS.md) explains how, including the [`tv-check`](.claude/skills/tv-check/SKILL.md) routine coding agents follow. Ideas we've discussed but not built are in [`docs/IDEAS.md`](docs/IDEAS.md). To add a streaming service, add an entry to [`Service.java`](app/src/main/java/dev/couch/home/Service.java): it explains what each service needs.
 
 ## Credits and licence
 

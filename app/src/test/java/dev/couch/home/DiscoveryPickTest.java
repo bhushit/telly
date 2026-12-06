@@ -13,7 +13,7 @@ public class DiscoveryPickTest {
 
     private static Discovery.Pick show(String since, String next, String last, boolean premiere) {
         return new Discovery.Pick("tv/1", "Show", "Crime · Thriller", "", "", "", "",
-                Discovery.Service.APPLE, "", "TV-MA", since, next, last, premiere);
+                Service.APPLE, "", "TV-MA", since, next, last, premiere);
     }
 
     @Test public void nextEpisodeThisWeekNamesTheDay() {
@@ -36,9 +36,9 @@ public class DiscoveryPickTest {
 
     @Test public void moviesAreNewForSixWeeks() {
         Discovery.Pick fresh = new Discovery.Pick("movie/2", "Film", "Drama", "", "", "", "",
-                Discovery.Service.NETFLIX, "", "PG-13", "2026-11-01", "", "", false);
+                Service.NETFLIX, "", "PG-13", "2026-11-01", "", "", false);
         Discovery.Pick old = new Discovery.Pick("movie/3", "Film", "", "", "", "", "",
-                Discovery.Service.NETFLIX, "", "", "2025-11-01", "", "", false);
+                Service.NETFLIX, "", "", "2025-11-01", "", "", false);
         assertEquals("New Release", fresh.badge(MON));
         assertEquals("", old.badge(MON));
         assertEquals("Movie · Drama", fresh.kindAndGenres());

@@ -46,6 +46,7 @@ BATCH = 12
 DETAILS_MAX_AGE = 7 * 86400
 
 # TMDB provider IDs for the services Telly knows, in the order to prefer when several carry a title.
+# Keep in step with app/src/main/java/dev/couch/home/Service.java.
 # Values are Discovery.Service names on the TV.
 SERVICES = [(8, "NETFLIX"), (9, "PRIME"), (337, "DISNEY"), (15, "HULU"), (1899, "MAX"), (350, "APPLE"),
             (386, "PEACOCK"), (387, "PEACOCK")]

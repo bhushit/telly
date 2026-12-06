@@ -26,54 +26,6 @@ import java.util.regex.Pattern;
 
 /** Household discovery edition. Only complete editions replace the last successful response. */
 final class Discovery {
-    enum Service {
-        NETFLIX(8, "Netflix", "com.netflix.ninja", R.drawable.provider_8, "www.netflix.com"),
-        APPLE(
-                350,
-                "Apple TV",
-                "com.apple.atve.androidtv.appletv",
-                R.drawable.provider_350,
-                "tv.apple.com"),
-        PRIME(
-                9,
-                "Prime Video",
-                "com.amazon.amazonvideo.livingroom",
-                R.drawable.provider_9,
-                "watch.amazon.com",
-                "app.primevideo.com"),
-        HULU(15, "Hulu", "com.hulu.livingroomplus", R.drawable.provider_15, "www.hulu.com"),
-        DISNEY(
-                337,
-                "Disney+",
-                "com.disney.disneyplus",
-                R.drawable.provider_337,
-                "www.disneyplus.com"),
-        MAX(
-                1899,
-                "HBO Max",
-                "com.wbd.stream",
-                R.drawable.provider_1899,
-                "play.hbomax.com",
-                "play.max.com"),
-        PEACOCK(
-                386,
-                "Peacock",
-                "com.peacocktv.peacockandroid",
-                R.drawable.provider_386,
-                "www.peacocktv.com");
-        final int id, icon;
-        final String label, pkg;
-        final List<String> hosts;
-
-        Service(int id, String label, String pkg, int icon, String... hosts) {
-            this.id = id;
-            this.label = label;
-            this.pkg = pkg;
-            this.icon = icon;
-            this.hosts = java.util.Arrays.asList(hosts);
-        }
-    }
-
     static final class Pick {
         final String key, title, genres, description, art, trailer, link;
         final Service service;
@@ -363,7 +315,7 @@ final class Discovery {
             JSONArray offers = us.getJSONArray("flatrate");
             for (Service s : Service.values()) {
                 List<Pick> bucket = groups.get(s);
-                if (bucket.size() >= 5 || !offers(offers, s.id)) continue;
+                if (bucket.size() >= 5 || !s.offeredIn(offers)) continue;
                 Pick built = build(key, item, s, false, true);
                 if (built != null) bucket.add(built);
             }
@@ -414,7 +366,7 @@ final class Discovery {
                 item.optString("overview"),
                 art.isEmpty() ? "" : "https://image.tmdb.org/t/p/original" + art,
                 videos == null ? "" : trailer(videos.getJSONArray("results")),
-                s == null ? "" : providerLink(s, item.optString("homepage", "")),
+                s == null ? "" : s.link(item.optString("homepage", "")),
                 s,
                 logo.isEmpty() ? "" : "https://image.tmdb.org/t/p/w500" + logo,
                 rating(item, show),
@@ -459,8 +411,8 @@ final class Discovery {
         JSONArray flat = us.optJSONArray("flatrate");
         if (flat != null) {
             for (Service s : Service.values())
-                if (offers(flat, s.id) && installed.contains(s.pkg)) return new Where(s, "");
-            for (Service s : Service.values()) if (offers(flat, s.id)) return new Where(null, "On " + s.label);
+                if (s.offeredIn(flat) && installed.contains(s.pkg)) return new Where(s, "");
+            for (Service s : Service.values()) if (s.offeredIn(flat)) return new Where(null, "On " + s.label);
             String name = provider(flat);
             if (!name.isEmpty()) return new Where(null, "On " + name);
         }
@@ -511,15 +463,6 @@ final class Discovery {
     /** A TMDB API call, for Search. */
     static JSONObject tmdb(String path) throws Exception {
         return api(path);
-    }
-
-    private static boolean offers(JSONArray list, int id) throws JSONException {
-        for (int i = 0; i < list.length(); i++) {
-            int p = list.getJSONObject(i).optInt("provider_id");
-            // Peacock lists its two plans separately.
-            if (p == id || (id == 386 && p == 387)) return true;
-        }
-        return false;
     }
 
     private static String backdrop(JSONArray images) throws JSONException {
@@ -599,24 +542,6 @@ final class Discovery {
         return "";
     }
 
-    /** Use only provider-owned title URLs. Netflix TV requires its details payload. */
-    static String providerLink(Service s, String url) {
-        Uri uri = Uri.parse(url);
-        if (!"https".equals(uri.getScheme()) || !s.hosts.contains(uri.getHost())) return "";
-        String path = uri.getPath();
-        if (path == null || path.length() < 2) return "";
-        if (s == Service.NETFLIX) {
-            Matcher m = Pattern.compile("/(?:title|watch)/(\\d+)").matcher(path);
-            return m.find()
-                    ? "https://www.netflix.com/deeplink?payload=m%3D"
-                            + m.group(1)
-                            + "%26action%3Dmdp"
-                    : "";
-        }
-        if (s == Service.APPLE && !path.contains("umc.")) return "";
-        return uri.toString();
-    }
-
     static String resolveLink(Context ctx, Pick p) throws Exception {
         if (!p.link.isEmpty()) return p.link;
         if (p.service == null) return "";
@@ -631,7 +556,7 @@ final class Discovery {
             if (target == null) continue;
             Uri redirect = Uri.parse(target);
             String nested = redirect.isHierarchical() ? redirect.getQueryParameter("u") : null;
-            String link = providerLink(p.service, nested == null ? target : nested);
+            String link = p.service.link(nested == null ? target : nested);
             if (!link.isEmpty()) {
                 prefs(ctx).edit().putString(cacheKey, link).apply();
                 return link;

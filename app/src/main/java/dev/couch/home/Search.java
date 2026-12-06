@@ -30,12 +30,12 @@ final class Search {
     static final class Result {
         final String key, title, image;
         /** For titles: the installed service that carries it, or null with a note such as "Rent or buy". */
-        final Discovery.Service service;
+        final Service service;
         final String note;
         /** For people: their TMDB id. */
         final int person;
 
-        Result(String key, String title, String image, Discovery.Service service, String note, int person) {
+        Result(String key, String title, String image, Service service, String note, int person) {
             this.key = key;
             this.title = title;
             this.image = image;

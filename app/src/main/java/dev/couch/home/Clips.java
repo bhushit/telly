@@ -86,10 +86,10 @@ final class Clips {
                 String key = it.optString("key");
                 if (key.isEmpty() || hidden.contains(key)) continue;
                 String svc = it.optString("service", "");
-                Discovery.Service service = null;
+                Service service = null;
                 if (!svc.isEmpty() && !"null".equals(svc)) {
                     try {
-                        service = Discovery.Service.valueOf(svc);
+                        service = Service.valueOf(svc);
                     } catch (IllegalArgumentException unknown) {
                         service = null;
                     }
@@ -102,7 +102,7 @@ final class Clips {
                         it.optString("description"),
                         it.optString("art"),
                         it.optString("trailer"),
-                        service == null ? "" : Discovery.providerLink(service, it.optString("homepage")),
+                        service == null ? "" : service.link(it.optString("homepage")),
                         service,
                         it.optString("logo"),
                         it.optString("rating"),

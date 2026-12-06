@@ -32,7 +32,7 @@ public class DiscoveryWhereTest {
 
     @Test public void installedServiceWins() throws Exception {
         Discovery.Where w = Discovery.where(us(flat("Paramount Plus=531", "HBO Max=1899")), MAX_AND_NETFLIX);
-        assertEquals(Discovery.Service.MAX, w.service);
+        assertEquals(Service.MAX, w.service);
         assertEquals("", w.note);
     }
 
