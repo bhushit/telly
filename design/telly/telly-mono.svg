@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512">
+<path d="M32 15 L21 4 M32 15 L43 4" stroke="#FFF" stroke-width="2" stroke-linecap="round"/>
+<circle cx="21" cy="4" r="2.4" fill="#FFF"/><circle cx="43" cy="4" r="2.4" fill="#FFF"/>
+<ellipse cx="32" cy="16.5" rx="6" ry="3.5" fill="#FFF"/>
+<rect x="14" y="51" width="7" height="6" rx="2.5" fill="#FFF"/><rect x="43" y="51" width="7" height="6" rx="2.5" fill="#FFF"/>
+<path fill-rule="evenodd" fill="#FFF" d="M16 17h32a11 11 0 0 1 11 11v15a11 11 0 0 1-11 11H16A11 11 0 0 1 5 43V28a11 11 0 0 1 11-11z M16 22a6 6 0 0 0-6 6v15a6 6 0 0 0 6 6h22a6 6 0 0 0 6-6V28a6 6 0 0 0-6-6z M48 28a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0z M48 37.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0z"/>
+<rect x="19" y="26" width="2" height="2" fill="#FFF"/>
+<rect x="34" y="26" width="2" height="2" fill="#FFF"/>
+<rect x="19" y="28" width="2" height="2" fill="#FFF"/>
+<rect x="34" y="28" width="2" height="2" fill="#FFF"/>
+<rect x="19" y="30" width="2" height="2" fill="#FFF"/>
+<rect x="34" y="30" width="2" height="2" fill="#FFF"/>
+<rect x="15" y="35" width="2" height="2" fill="#FFF"/>
+<rect x="17" y="37" width="2" height="2" fill="#FFF"/>
+<rect x="19" y="39" width="2" height="2" fill="#FFF"/>
+<rect x="21" y="39" width="2" height="2" fill="#FFF"/>
+<rect x="23" y="40" width="2" height="2" fill="#FFF"/>
+<rect x="25" y="40" width="2" height="2" fill="#FFF"/>
+<rect x="27" y="40" width="2" height="2" fill="#FFF"/>
+<rect x="29" y="40" width="2" height="2" fill="#FFF"/>
+<rect x="31" y="39" width="2" height="2" fill="#FFF"/>
+<rect x="33" y="39" width="2" height="2" fill="#FFF"/>
+<rect x="35" y="37" width="2" height="2" fill="#FFF"/>
+<rect x="37" y="35" width="2" height="2" fill="#FFF"/>
+
+<path d="M48.5 44h6" stroke="#FFF" stroke-width="1.2" stroke-linecap="round" opacity="0"/>
+<path d="M48.5 46.5h6" stroke="#FFF" stroke-width="1.2" stroke-linecap="round" opacity="0"/>
+</svg>

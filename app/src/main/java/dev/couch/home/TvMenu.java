@@ -1,0 +1,238 @@
+package dev.couch.home;
+
+import android.content.Context;
+import android.graphics.Rect;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.List;
+
+/**
+ * A context menu, as tvOS shows when OK is held on an app: a small panel beside the tile with its name and a few
+ * actions. Up and Down choose, OK acts, Back or Left/Right closes. The rest of the screen dims slightly.
+ */
+final class TvMenu extends FrameLayout {
+    static final class Item {
+        final String label;
+        final Runnable action;
+
+        Item(String label, Runnable action) {
+            this.label = label;
+            this.action = action;
+        }
+    }
+
+    private final LinearLayout panel;
+    private Runnable onClose;
+    private View anchor;
+
+    TvMenu(Context ctx) {
+        super(ctx);
+        setBackgroundColor(0x59000000);
+        setVisibility(GONE);
+        setClickable(true);
+        panel = new LinearLayout(ctx);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setBackground(Tv.panel(ctx, 18));
+        int pad = Tv.dp(ctx, 6);
+        panel.setPadding(pad, Tv.dp(ctx, 10), pad, pad);
+        panel.setElevation(Tv.dp(ctx, 16));
+        addView(panel, new LayoutParams(Tv.dp(ctx, 220), ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private boolean open;
+
+    boolean isShowing() {
+        return open;
+    }
+
+    /**
+     * @param anchor  the tile the menu belongs to; focus returns there when it closes
+     * @param onClose runs after the menu closes, whether or not an item was chosen
+     */
+    void show(View anchor, String title, List<Item> items, Runnable onClose) {
+        this.anchor = anchor;
+        this.onClose = onClose;
+        panel.removeAllViews();
+        TextView heading = Tv.text(getContext(), Tv.Type.LABEL);
+        heading.setText(title);
+        heading.setSingleLine(true);
+        heading.setPadding(Tv.dp(getContext(), 12), 0, Tv.dp(getContext(), 12), Tv.dp(getContext(), 8));
+        panel.addView(heading);
+        for (Item item : items) panel.addView(row(item));
+        open = true;
+        animate().cancel();
+        panel.animate().cancel();
+        panel.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
+        setVisibility(VISIBLE);
+        setAlpha(1f);
+        // Place the panel once both it and the anchor have been measured, then let it grow out of the tile.
+        panel.setVisibility(INVISIBLE);
+        post(
+                () -> {
+                    if (!open) return;
+                    boolean right = place(anchor);
+                    panel.setPivotX(right ? 0 : panel.getWidth());
+                    panel.setPivotY(Tv.dp(getContext(), 24));
+                    panel.setVisibility(VISIBLE);
+                    if (panel.getChildCount() > 1) panel.getChildAt(1).requestFocus();
+                    if (Tv.motion()) {
+                        getBackground().setAlpha(0);
+                        android.animation.ValueAnimator dim = android.animation.ValueAnimator.ofInt(0, 255);
+                        dim.setDuration(Tv.STANDARD);
+                        dim.addUpdateListener(a -> getBackground().setAlpha((int) a.getAnimatedValue()));
+                        dim.start();
+                        panel.setAlpha(0f);
+                        panel.setScaleX(.92f);
+                        panel.setScaleY(.92f);
+                        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200)
+                                .setInterpolator(Tv.ENTER).withLayer().start();
+                    }
+                });
+    }
+
+    void dismiss() {
+        if (!open) return;
+        open = false;
+        // Fade out without holding anyone up: focus and the chosen action move on at once.
+        panel.setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+        if (Tv.motion() && isAttachedToWindow()) {
+            panel.animate().alpha(0f).scaleX(.96f).scaleY(.96f).setDuration(Tv.QUICK).setInterpolator(Tv.EXIT)
+                    .withLayer().start();
+            animate().alpha(0f).setDuration(160).setInterpolator(Tv.EXIT)
+                    .withEndAction(() -> {
+                        if (!open) setVisibility(GONE);
+                    }).start();
+        } else {
+            setVisibility(GONE);
+        }
+        View back = anchor;
+        anchor = null;
+        Runnable done = onClose;
+        onClose = null;
+        // Restore the page's focus first: it was blocked while the menu was open.
+        if (done != null) done.run();
+        if (back != null && back.isAttachedToWindow()) back.requestFocus();
+    }
+
+    private View row(Item item) {
+        Context ctx = getContext();
+        TextView row = Tv.text(ctx, Tv.Type.BUTTON);
+        row.setText(item.label);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(Tv.dp(ctx, 12), 0, Tv.dp(ctx, 12), 0);
+        row.setFocusable(true);
+        row.setFocusableInTouchMode(true);
+        android.graphics.drawable.GradientDrawable bg = Tv.rowSurface(ctx, false, 0x00000000);
+        row.setBackground(bg);
+        Tv.FocusPaint paint = f -> {
+            bg.setColor(Tv.blend(0x00FFFFFF, Tv.FOCUS_FILL, f));
+            row.setTextColor(Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f));
+        };
+        row.setOnFocusChangeListener((v, has) -> Tv.focus(row, has, paint));
+        row.setOnClickListener(
+                v -> {
+                    Runnable action = item.action;
+                    dismiss();
+                    action.run();
+                });
+        row.setOnKeyListener(
+                (v, k, e) -> {
+                    if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        if (e.getAction() == KeyEvent.ACTION_DOWN) dismiss();
+                        return true;
+                    }
+                    int index = panel.indexOfChild(v);
+                    if (k == KeyEvent.KEYCODE_DPAD_UP && index <= 1) return true;
+                    return k == KeyEvent.KEYCODE_DPAD_DOWN && index == panel.getChildCount() - 1;
+                });
+        LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Tv.dp(ctx, 36));
+        lp.topMargin = Tv.dp(ctx, 2);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
+    /** Beside a tile, preferring its right, or under a wide row; flipped or clamped to stay on screen. */
+    /** @return true when the panel opened to the anchor's right (or below a wide row). */
+    private boolean place(View anchor) {
+        int[] a = new int[2], me = new int[2];
+        anchor.getLocationInWindow(a);
+        getLocationInWindow(me);
+        Rect r = new Rect(a[0] - me[0], a[1] - me[1], a[0] - me[0] + anchor.getWidth(), a[1] - me[1] + anchor.getHeight());
+        int gap = Tv.dp(getContext(), 14);
+        int w = panel.getWidth(), h = panel.getHeight();
+        int margin = Tv.dp(getContext(), Tv.INSET);
+        int x, y;
+        boolean right = true;
+        if (r.width() > w * 3 / 2) {
+            // A wide anchor such as a settings row: just below it, aligned to its right edge.
+            x = r.right - w;
+            y = r.bottom + gap / 2;
+            if (y + h > getHeight() - margin) y = r.top - gap / 2 - h;
+        } else {
+            x = r.right + gap;
+            if (x + w > getWidth() - margin) {
+                x = r.left - gap - w;
+                right = false;
+            }
+            y = r.top;
+        }
+        x = Math.max(margin, Math.min(x, getWidth() - margin - w));
+        y = Math.max(margin, Math.min(y, getHeight() - margin - h));
+        LayoutParams lp = (LayoutParams) panel.getLayoutParams();
+        lp.gravity = Gravity.TOP | Gravity.LEFT;
+        lp.leftMargin = x;
+        lp.topMargin = y;
+        panel.setLayoutParams(lp);
+        return right;
+    }
+
+    /** A short confirmation at the top of the screen, such as "Added Hulu to Home". */
+    static final class Toast extends FrameLayout {
+        private final TextView text;
+        private final Runnable hide = this::hideNow;
+
+        Toast(Context ctx) {
+            super(ctx);
+            text = Tv.text(ctx, Tv.Type.BUTTON);
+            text.setBackground(Tv.panel(ctx, 24));
+            text.setPadding(Tv.dp(ctx, 20), Tv.dp(ctx, 11), Tv.dp(ctx, 20), Tv.dp(ctx, 11));
+            text.setElevation(Tv.dp(ctx, 10));
+            // Top centre: clear of the title on the left, the hint on the right and every row of tiles.
+            LayoutParams lp = new LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+            lp.topMargin = Tv.dp(ctx, 24);
+            addView(text, lp);
+            setVisibility(GONE);
+        }
+
+        /** Shows briefly. */
+        void flash(String message) {
+            show(message);
+            postDelayed(hide, 2200);
+        }
+
+        /** Shows until {@link #hideNow()}; used for the controls while an app is being moved. */
+        void show(String message) {
+            removeCallbacks(hide);
+            text.setText(message);
+            if (getVisibility() != VISIBLE) {
+                setVisibility(VISIBLE);
+                setAlpha(0f);
+                setTranslationY(-Tv.dp(getContext(), 8));
+                animate().alpha(1f).translationY(0).setDuration(180).start();
+            }
+        }
+
+        void hideNow() {
+            removeCallbacks(hide);
+            if (getVisibility() != VISIBLE) return;
+            animate().alpha(0f).setDuration(180).withEndAction(() -> setVisibility(GONE)).start();
+        }
+    }
+}

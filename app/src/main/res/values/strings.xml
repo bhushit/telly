@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Telly</string>
+    <string name="home_redirect_label">Telly as Home</string>
+    <string name="home_redirect_description">Opens Telly whenever Google TV\'s home screen would appear, such as when you press Home. It doesn\'t read the screen or your keys.</string>
+    <string name="kind_continue">Continue</string>
+    <string name="kind_next">Next up</string>
+    <string name="kind_new">New</string>
+    <string name="kind_watchlist">Watchlist</string>
+    <string name="cannot_play">This title could not be opened.</string>
+</resources>

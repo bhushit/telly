@@ -1,0 +1,6 @@
+{
+ "model": "openai/gpt-image-2",
+ "image": "archive/front-3.png (as JPEG data URI)",
+ "size": "1024x1024",
+ "prompt": "Keep this exact retro TV character identical: same shape, angle, teal translucent plastic, chrome antenna, dials, speaker grille, feet and the glowing yellow pixel smile. Only change the background: place it on a pure flat white background (#FFFFFF). Remove the floor, the shadow and every reflection under and around it, so nothing but the TV is in the image."
+}

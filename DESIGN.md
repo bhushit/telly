@@ -1,0 +1,143 @@
+# Telly design rules
+
+Telly is the launcher's name (formerly Couch Commander); the code and package still say `couch`. Its character and logo files are in [`design/telly/`](design/telly/README.md): use `telly.webp` for the mark, never draw a new one. Telly appears as the app icon, the TV banner and beside the name in Settings, always without a shadow. Home carries no logo: it would be decoration with no job, and the hero art reads cleaner without it.
+
+These rules keep every Telly screen at the polish of the Apple TV app. They were set on 2026-12-01 from [measurements of the Apple TV app](design/reference/README.md) on a 1080p TV, then checked on an onn 4K Pro. Each value is also a token in [`Tv.java`](app/src/main/java/dev/couch/home/Tv.java). Build new screens from those tokens. If a screen needs something new, add it to both places instead of inlining a number.
+
+**Borrow from Apple first.** When a pattern exists in the Apple TV app or tvOS, start from it and adapt it. Invent only where Apple has no answer.
+
+The Apple screens we borrow from, with their measurements, are in [`design/reference/`](design/reference/README.md). Look at them before changing a screen they cover. When you borrow a new pattern, add it there and say what it teaches.
+
+Sizes are dp on the onn's 960 × 540 dp surface (1080p, density 2). Measured from a photo at 1080p, 1 dp ≈ 2 px.
+
+## Type
+
+Each step down the ladder is quieter by **weight and opacity as well as size**. Before this rule, every line used one weight and one colour, so size was the only cue and the hierarchy read flat.
+
+| Role | Token | Size | Weight | White at |
+|---|---|---|---|---|
+| Title (no logo available) | `TITLE` | 30 | Inter Display Bold | 100% |
+| Section header | `HEADER` | 16 | Inter SemiBold | 100% |
+| Card title (beneath the focused card) | `CARD_TITLE` | 14 | SemiBold | 100% |
+| Metadata line | `META` | 13 | SemiBold | 92% |
+| Button label | `BUTTON` | 13 | SemiBold | 100%, dark ink on focus |
+| Description | `BODY` | 13 | Medium | 78% |
+| Card detail | `DETAIL` | 12 | Medium | 78% |
+| Badge | `BADGE` | 11 | SemiBold | 100% |
+| Rating box | `RATING` | 9 | SemiBold | 85% |
+
+- Use three weights only: display bold for titles, semibold for labels, medium for reading text.
+- Metadata sits **above** the description and is brighter and bolder. A genre line smaller than the description inverts the hierarchy.
+
+## The hero
+
+Top to bottom, as on Apple TV:
+
+1. **Badge, only when it's true and timely:** "New Episode Friday", "New Season Wednesday", "New Series", "New Release". It's computed from TMDB air dates. With nothing new, show no badge. Never use filler.
+2. **Title logo** from TMDB, at most 250 × 76 dp, aligned left. Turn dark logos white. Fall back to the typeset `TITLE` in at most two balanced lines.
+3. **Metadata line:** an 18 dp service mark, then "TV Show · Crime · Thriller", then an outlined rating box.
+4. **Description:** whole sentences that fill about two lines (`Discovery.logline`), in a column 31% of the screen wide. A stub such as "Paris, 1830." brings the next sentence with it.
+5. **Actions:** a labelled primary pill (▶ Watch), then round icon buttons, all 34 dp tall.
+
+Spacing: badge 12 → logo 12 → metadata 11 → description 18 → actions 16 → page dots.
+
+## Layout and sections
+
+- **One left edge.** Text blocks, the first app tile's *face* and the first card's *face* all start at `INSET` (44 dp). Focus rings and lifts sit outside that line, so the grid stays straight.
+- **Rows share a grid.** Faces are `GAP` (16 dp) apart in every row. Six app tiles or four cards exactly fill the column between the insets (`Tv.faceWidth`). The next tile past the right edge peeks to show the row scrolls.
+- **Rows stack, as in the Apple TV app.** Below the apps come Continue Watching, then Watch Later, one under another, each with its header. Down and Up move between them. Focus lands on the card nearest the one you left.
+- **The next row peeks.** At rest, the first row's header and the top `PEEK` (26 dp) of its cards show below the apps. In a row, the page scrolls so that row sits low on the screen with the next row's header and card tops peeking below. The last row rests on the bottom margin. Never leave a header at the screen edge with nothing under it.
+- **Headers belong to the row below them.** Leave more space above a header (row padding plus `SECTION`) than below it (12 dp to the card faces).
+- **Cards are artwork only**, as in the Apple TV app. Don't print text over art: it fights the title lettering the art already has. Show progress as an inset 4 dp bar over a short bottom shade. Under the *focused* card only, show its title, then the service mark and time left ("Up next" for a next episode), `CAPTION_GAP` (8 dp) below the face. Reserve that space so the row never shifts. A card without art shows its title centred instead.
+- Leave `SAFE_BOTTOM` (28 dp) under a fully open row.
+- Centre the page dots on the screen, not on the text column.
+
+## Focus
+
+- **Buttons change colour, never size.** At rest: dark glass with a hairline edge. Focused: solid `FOCUS_FILL` with `FOCUS_INK` icon and label (`Tv.buttonSurface`). Scaling a button let it spill out of its row and get clipped.
+- **Tiles, cards and posters have no focus ring.** As on Apple TV, the focused one grows (app tiles 1.1, cards and posters 1.08, people 1.1) and rises on a deep shadow. Their rows reserve room for it (`LIFT`, `RING`), so nothing is clipped. A white ring sat apart from the face with a dark gap, and on cards it showed only in pieces.
+- Always make it clear what OK will act on.
+
+## Motion
+
+Nothing on screen should pop in or snap. Durations and easing live in `Tv` (`QUICK` 120 ms for focus, `STANDARD` 240 ms for things appearing, `SLOW` 420 ms for artwork while browsing, `CALM` 800 ms for artwork changing by itself). Things entering ease out (`Tv.ENTER`); things leaving ease in (`Tv.EXIT`) and are a little quicker, so the next thing never waits. Focus and the chosen action always move at once, never after an animation finishes. When the person has turned animations off (`Tv.motion()` is false), every change is immediate.
+
+| Moment | Motion |
+|---|---|
+| Focus on a button, menu item or settings row | The colours fade between rest and focus (`Tv.focus`), starting from wherever they are, so sweeping along a row never flashes. Size never changes. |
+| Focus on a tile or card | Grows (tiles 1.1, cards 1.08) and rises on a deep shadow. No ring. |
+| OK pressed on a tile or card | Dips about 5% while held, then springs back: the tvOS "click" (`Tiles.Ring`). |
+| Up into the hero | The text rises 14 dp and fades in; the shade behind it fades with it. Leaving fades out quickly. |
+| Left/Right through titles | The old title slips away the way you're going and the new one slides in after it, while the artwork crossfades. |
+| Slideshow turning by itself | A slow crossfade (`CALM`). |
+| Home → Apps → Settings | The new page settles in from 3% larger while the old one fades and recedes; Back reverses it. |
+| App menu | Grows out of the tile's side (scale 0.92 → 1) as the page dims; closing fades it away. |
+| App moved, added or removed | Tiles glide to their new places (`Reflow`); an app added to Home travels from More Apps up into On Home. |
+| Toast | Drops in from the top and fades. |
+
+## Pages: Apps and Settings
+
+Full-screen pages share one frame: `Tv.pageBackground()`, a `PAGE` title at the inset (`PAGE_TOP` from the top), and sections with `HEADER` labels. Back returns to the page you came from, with focus on the tile that opened it.
+
+- **Apps** has three sections. *On Home* is a 6-column grid in Home's order. *More Apps* lists everything else alphabetically and ends with **Get More Apps** (the Play Store). *Telly* holds Search, Settings, Pick Tonight and Briefing. The Play Store and Android Settings apps aren't listed separately, because those tiles stand in for them. Tiles are the same as Home's (`Tiles.app`) at the same size and grid. Rows that scroll off the top fade into the page. A quiet `LABEL` hint at the top right says "Hold OK on an app for options".
+- **Settings** follows tvOS: the mark and version on the left, and grouped rows on the right (`LABEL` group names). Each row has its name in `ROW`, its current value in `BODY`, and › when it goes somewhere. Rows rest on faint glass and fill white on focus. Credits go at the bottom of the list, never floating.
+
+## Telly as Home
+
+Telly is the TV's home screen. Pressing Home anywhere (in an app, on Search, in a menu, during the ambient screen) returns to Telly's Home at rest. Back on Telly's Home does nothing, as on any home screen. Google TV's launcher stays installed underneath: the helper (`HomeRedirect`) opens Telly whenever Google's home screen would appear, and leaves Google's search and title pages alone. Settings → TV → Home Button shows whether it's on.
+
+## Search
+
+Borrowed from the Apple TV app's Search ([reference](design/reference/README.md#apple-tv-app-search)). Opened from the **Search** tile at the start of Home's app row (the magnifier alone, at 34 dp: it needs no word, while All Apps' grid icon keeps its label) (as Google TV and the Apple TV app put Search first), or from Apps → Telly. Home still opens with focus on the first app, so Search is one press Left and OK never opens it by accident.
+
+- **The prompt is the title.** A magnifier and "Movies, Shows and People" in `PAGE`, dimmed to 40% until something is typed; then the words typed, in white.
+- **The keyboard** sits at the inset: the mic and an abc / 123 switch, then a to z six keys wide (`KEY` 30 dp squares, `KEY_GAP` 4 dp apart), then SPACE, delete and CLEAR, two keys wide each. Letters use `KEY`; words use `BUTTON`. Only the focused key fills, white with dark ink. Results update about a third of a second after typing pauses; there's no Enter. A phone or hardware keyboard types too.
+- **The mic** opens Google's voice typing (the Google app's listening screen) and puts the words in the prompt, then moves focus to what they found.
+- **Before typing:** Recent Searches as pills (ending with Clear), then This Week's picks.
+- **Results** are rows under a hairline: *On Your Apps* (an installed app of ours carries it), *Not on Your Apps* ("On Paramount+", "Free on Tubi TV", "Rent or buy"), then *People*. Titles that can't be watched anywhere in the US are left out. Rows keep TMDB's order.
+- **Posters** are portrait, `POSTER` 112 dp wide, artwork only; the title and where it streams show beneath the focused poster. The caption may run wider than the poster but stops at the right margin. People are round `AVATAR` photos with the name always shown, since a photo carries no name.
+- **Rows snap.** Moving between rows scrolls the list so the row's header sits at the top; Up and Down land on the nearest card; the end of a row stops Right. Posters scrolled off the left fade out before the keyboard.
+- **Choosing a person** shows their best-known titles (by vote count, leaving out talk shows and appearances as themselves), with their name as the prompt.
+- **Choosing a title** brings it into the Home hero with focus on **Watch**. A title none of our apps carry says **Where to Watch** (or **Rent or Buy**) and hands off to Google TV's search. Back from the hero returns to the same result; Back from a person returns to the search; Back from Search returns to where it was opened.
+
+## Continue Watching
+
+Entries come from the apps (Android's Watch Next), and only the app that wrote an entry can delete it. They're ordered by when they were last watched, in progress and next episodes together, as in Apple's Up Next. Hulu writes times in seconds rather than milliseconds; Telly corrects that. Holding OK on a card opens *Resume in {app}* and *Remove from Continue Watching*. Removing hides the entry on Home, like Apple TV's "Remove from Up Next" (`HiddenWatch`). It returns by itself when the viewer watches it again or the app moves on to another episode. Settings → *Removed from Continue Watching · Show again* brings everything back; the row appears only while something is hidden.
+
+## Watch Later
+
+One row for everything the household meant to watch: titles bookmarked in the hero, then titles from saved YouTube clips (`tools/clips`), those on our services first and those to rent or buy last. Cards use the title's landscape artwork. Under the selected card: the service logo and name, "Rent or buy", or "Not on your apps".
+
+- OK brings the title into the hero with its reason, "From a clip you saved", as the badge. A title none of our services carries shows **Rent or Buy**, which opens Google TV search for it.
+- Clip titles swap the bookmark for **⋯**: *Your Saved Clip* (or *Your Saved Recap*) opens the clip in the YouTube app as a reminder; *Remove from Watch Later* hides it on this TV. Holding OK on a card opens the same menu, with *Watch* and *Trailer* first.
+- The official trailer is the preview; the saved clip only plays when asked for.
+- The focused card always sits wholly inside the side margins as the row scrolls.
+
+## Changing Home: the app menu and Move
+
+- **Hold OK on any app**, on Home or the Apps page, to open a tvOS-style menu (`TvMenu`). It shows the app's name, then *Move*, *Remove from Home* and *App Info*, or *Add to Home* and *App Info*. It opens beside the tile, or under a wide row, and dims the page slightly. Back, Left or Right closes it.
+- **Move works in place.** The tile lifts and wiggles. The arrows move it (Up and Down move a whole row on the Apps page), and OK or Back puts it down. A hint at the top centre says how.
+- **Confirm every change with a toast** at the top centre ("Added Hulu to Home"). Never use Android's system toast.
+- **Focus stays where the person is working.** After Add to Home, focus stays at the same place in More Apps so several apps can be added in a row. After Remove, it lands on the neighbour that took the app's place.
+- **The first edit makes Home the person's own list** (`HomeApps`). Until then it follows the apps this TV uses. After that, nothing joins Home unless they add it. Settings → Home Apps → *Reset to Most Used* switches back.
+
+## Ambient
+
+When nobody has pressed a key for 3 minutes, Home gives way to the ambient screen (`Ambient`), and **the TV becomes a painting**. A work from The Met fills the whole screen and pans slowly across the part that doesn't fit, so its whole canvas is seen during its 40 seconds. Alternate works pan in opposite directions. For the first 10 seconds of each work, its gallery label (title in `CARD_TITLE`, artist and date in `DETAIL`, "The Metropolitan Museum of Art" in `LABEL`) and the time with date and weather show on a soft bottom shade, then fade so only the painting remains. Works crossfade. From 10 pm to 6 am everything dims.
+
+- Only landscape-shaped works (wider than about 1.15 : 1) are used. Portraits would show as a band across the middle, so they're left out rather than cropped.
+- Frame edges, unpainted canvas and print margins are trimmed, so nothing but the image fills the TV.
+- Titles show the work's own name. A print's series name is dropped.
+- The first key press only wakes the screen and returns focus to exactly where it was.
+- While ambient shows, Telly keeps the screen on instead of Google's screensaver, until the TV's own sleep timer (Settings → sleep). Then it lets go, so the TV sleeps as set.
+- Works come from a hand-picked list bundled in the app (see `tools/met/README.md`), never from random picks.
+
+## Art and content
+
+- Use title logos over typeset text, real brand marks over text labels, and 16:9 textless backdrops at 1080p or better.
+- Don't use dot-matrix art, poster-derived muddy backgrounds, or low-resolution art stretched large.
+- Mix recommendations across services rather than letting one app dominate.
+
+## Done means checked on the TV
+
+A UI change is finished only after it has been seen on the onn. Follow the steps in [`AGENTS.md`](AGENTS.md) and the [`tv-check`](.claude/skills/tv-check/SKILL.md) skill. For each change, check: Home at rest, the hero with focus on Watch and then on a round button, at least three different titles (including a long description and one without a logo), the open Continue Watching row, the Apps page (top and scrolled), the app menu, Move on Home and on the Apps page, Settings, Search (before typing, results with a focused poster, a person, a title chosen into the hero and Back), and the ambient screen (leave the remote alone for 3 minutes). Compare against the rules above.

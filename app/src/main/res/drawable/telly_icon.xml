@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Telly's app icon: the 3D render on Telly ink, and the one-colour drawing for themed icons. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/couch_ink"/>
+    <foreground>
+        <inset android:drawable="@drawable/telly" android:inset="17%"/>
+    </foreground>
+    <monochrome>
+        <inset android:drawable="@drawable/telly_mono" android:inset="22%"/>
+    </monochrome>
+</adaptive-icon>

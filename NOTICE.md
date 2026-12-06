@@ -1,0 +1,24 @@
+# Credits and third-party notices
+
+Telly's own code, documentation and Telly character art are under the [MIT licence](LICENSE). The following are not ours, and keep their own terms.
+
+## Data and services
+
+- **TMDB.** Titles, artwork, logos, ratings, trailers and people come from [The Movie Database](https://www.themoviedb.org) API. Telly uses the TMDB API but is not endorsed or certified by TMDB. Telly shows this notice and TMDB's logo (`tmdb_credit.png`) in its Settings, as TMDB's terms require. You need your own API token.
+- **JustWatch.** US streaming availability comes from JustWatch, through TMDB's watch-provider data and title pages. Credited in Settings.
+- **Open-Meteo.** Local weather on the ambient screen comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+- **YouTube.** Trailers play in YouTube's embedded player, unmodified, under YouTube's terms.
+
+## Artwork and fonts
+
+- **The Metropolitan Museum of Art.** The paintings on the ambient screen (`app/src/main/assets/met/`) are from The Met's [Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) collection, released into the public domain under CC0. Each work's title, artist and date are in `met.json` and shown on screen.
+- **Inter** by Rasmus Andersson, under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/inter.txt`).
+- **Telly**, the character, was generated for this project with OpenAI's GPT Image 2 from our own descriptions. Its style was inspired by Y2K-era translucent electronics and the 3D icon style on agentcard.com; none of their artwork was used. See [`design/telly/`](design/telly/README.md).
+
+## Trademarks
+
+App and service names and logos (Netflix, Prime Video, Hulu, Disney+, HBO Max, Peacock, Apple TV, YouTube and others) are trademarks of their owners. Telly shows them only to identify the apps installed on the TV and the services that carry a title. Telly is not affiliated with, endorsed by or sponsored by any of them, by Google, or by Apple. "Apple TV" and "tvOS" are trademarks of Apple Inc.; Telly's design follows the Apple TV app's published patterns but contains none of Apple's assets.
+
+## Prior work
+
+The way Telly takes over the Home button on Google TV, and much of what is known about Android TV's Watch Next and stock-launcher quirks, comes from the research in [CleanYourTV](https://github.com/Gathin23/cleanyourtv) (MIT), the project Telly began inside. Telly's code is its own.

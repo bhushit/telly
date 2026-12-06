@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="512" height="512"><defs><linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43D9D1"/><stop offset="1" stop-color="#0F8F8C"/></linearGradient></defs>
+<path d="M32 15 L21 4 M32 15 L43 4" stroke="#DCE3E8" stroke-width="2" stroke-linecap="round"/>
+<circle cx="21" cy="4" r="2.4" fill="#DCE3E8"/><circle cx="43" cy="4" r="2.4" fill="#DCE3E8"/>
+<ellipse cx="32" cy="16.5" rx="6" ry="3.5" fill="url(#body)"/>
+<rect x="14" y="51" width="7" height="6" rx="2.5" fill="#DCE3E8"/><rect x="43" y="51" width="7" height="6" rx="2.5" fill="#DCE3E8"/>
+<rect x="5" y="17" width="54" height="37" rx="11" fill="url(#body)"/>
+<rect x="10" y="22" width="34" height="27" rx="6" fill="#0D1117"/>
+<rect x="19" y="26" width="2" height="2" fill="#FFC93C"/>
+<rect x="34" y="26" width="2" height="2" fill="#FFC93C"/>
+<rect x="19" y="28" width="2" height="2" fill="#FFC93C"/>
+<rect x="34" y="28" width="2" height="2" fill="#FFC93C"/>
+<rect x="19" y="30" width="2" height="2" fill="#FFC93C"/>
+<rect x="34" y="30" width="2" height="2" fill="#FFC93C"/>
+<rect x="15" y="35" width="2" height="2" fill="#FFC93C"/>
+<rect x="17" y="37" width="2" height="2" fill="#FFC93C"/>
+<rect x="19" y="39" width="2" height="2" fill="#FFC93C"/>
+<rect x="21" y="39" width="2" height="2" fill="#FFC93C"/>
+<rect x="23" y="40" width="2" height="2" fill="#FFC93C"/>
+<rect x="25" y="40" width="2" height="2" fill="#FFC93C"/>
+<rect x="27" y="40" width="2" height="2" fill="#FFC93C"/>
+<rect x="29" y="40" width="2" height="2" fill="#FFC93C"/>
+<rect x="31" y="39" width="2" height="2" fill="#FFC93C"/>
+<rect x="33" y="39" width="2" height="2" fill="#FFC93C"/>
+<rect x="35" y="37" width="2" height="2" fill="#FFC93C"/>
+<rect x="37" y="35" width="2" height="2" fill="#FFC93C"/>
+<circle cx="51.5" cy="28" r="3.6" fill="#DCE3E8"/><circle cx="51.5" cy="37.5" r="3.6" fill="#DCE3E8"/>
+<path d="M51.5 25.2v5.6 M51.5 34.7v5.6" stroke="#8A979F" stroke-width="1.2" stroke-linecap="round"/>
+<path d="M48.5 44h6" stroke="#0B6F6C" stroke-width="1.2" stroke-linecap="round" opacity="1"/>
+<path d="M48.5 46.5h6" stroke="#0B6F6C" stroke-width="1.2" stroke-linecap="round" opacity="1"/>
+</svg>

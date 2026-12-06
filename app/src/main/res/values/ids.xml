@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="tile_jiggle" type="id" />
+    <item name="tile_moving" type="id" />
+    <item name="tv_focus" type="id" />
+    <item name="tv_focus_anim" type="id" />
+    <item name="tile_pressed" type="id" />
+    <item name="tv_paint" type="id" />
+    <item name="search_section" type="id" />
+</resources>

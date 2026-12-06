@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'dev.couch.home'
+    compileSdk 34
+
+    defaultConfig {
+        // Build-time settings, read from the environment and never kept in version control (see README → Build).
+        // TELLY_CLIPS_URL: the Watch Later feed served by tools/clips, e.g. http://your-mac.local:8787/clips.json.
+        // TMDB_READ_ACCESS_TOKEN: your TMDB API read access token. Without it there are no recommendations.
+        buildConfigField 'String', 'CLIPS_URL', groovy.json.JsonOutput.toJson(System.getenv('TELLY_CLIPS_URL') ?: '')
+        buildConfigField 'String', 'TMDB_TOKEN', groovy.json.JsonOutput.toJson(System.getenv('TMDB_READ_ACCESS_TOKEN') ?: '')
+        applicationId 'dev.couch.home'
+        // Android 8 and later. Developed on Google TV 14 (onn 4K Pro).
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Telly is sideloaded over adb, not published to a store: release builds use the debug key so they install
+            // over a debug build.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    // Android's org.json is a stub in local tests; this is the real one, for parsing tests.
+    testImplementation 'org.json:json:20240303'
+}

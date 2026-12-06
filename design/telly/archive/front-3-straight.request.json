@@ -1,0 +1,6 @@
+{
+ "model": "openai/gpt-image-2",
+ "image": "archive/front-3-white.png (as JPEG data URI)",
+ "size": "1024x1024",
+ "prompt": "Keep this exact retro TV character: same rounded teal translucent plastic body, chrome antenna with ball tips on the small dome, two chrome dials and the speaker grille on the right, chrome feet, and the same glowing yellow pixel smile. Make it stand perfectly upright and level (not leaning or tilted), facing the viewer more directly, turned only very slightly so a sliver of the right side still shows. Centred. Pure flat white background (#FFFFFF), no floor, no shadow, no reflections."
+}

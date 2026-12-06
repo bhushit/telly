@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Telly in one colour, for Android's themed (monochrome) icons. Drawn from design/telly/telly-mono.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp" android:viewportWidth="64" android:viewportHeight="64">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M32,15L21,4M32,15L43,4"/>
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M16,17h32a11,11 0 0,1 11,11v15a11,11 0 0,1 -11,11h-32a11,11 0 0,1 -11,-11v-15a11,11 0 0,1 11,-11zM16,22h22a6,6 0 0,1 6,6v15a6,6 0 0,1 -6,6h-22a6,6 0 0,1 -6,-6v-15a6,6 0 0,1 6,-6zM48.0,28a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0zM48.0,37.5a3.5,3.5 0 1,0 7.0,0a3.5,3.5 0 1,0 -7.0,0z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M18.6,4a2.4,2.4 0 1,0 4.8,0a2.4,2.4 0 1,0 -4.8,0zM40.6,4a2.4,2.4 0 1,0 4.8,0a2.4,2.4 0 1,0 -4.8,0zM26,16.5a6,3.5 0 1,0 12,0a6,3.5 0 1,0 -12,0zM16.5,51h2.0a2.5,2.5 0 0,1 2.5,2.5v1.0a2.5,2.5 0 0,1 -2.5,2.5h-2.0a2.5,2.5 0 0,1 -2.5,-2.5v-1.0a2.5,2.5 0 0,1 2.5,-2.5zM45.5,51h2.0a2.5,2.5 0 0,1 2.5,2.5v1.0a2.5,2.5 0 0,1 -2.5,2.5h-2.0a2.5,2.5 0 0,1 -2.5,-2.5v-1.0a2.5,2.5 0 0,1 2.5,-2.5zM19,26h2v2h-2zM34,26h2v2h-2zM19,28h2v2h-2zM34,28h2v2h-2zM19,30h2v2h-2zM34,30h2v2h-2zM15,35h2v2h-2zM17,37h2v2h-2zM19,39h2v2h-2zM21,39h2v2h-2zM23,40h2v2h-2zM25,40h2v2h-2zM27,40h2v2h-2zM29,40h2v2h-2zM31,39h2v2h-2zM33,39h2v2h-2zM35,37h2v2h-2zM37,35h2v2h-2z"/>
+</vector>

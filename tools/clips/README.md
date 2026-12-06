@@ -1,0 +1,48 @@
+# Telly clips: Watch Later from saved YouTube clips
+
+Movie and series recaps are easy to save on YouTube and hard to act on later: the clip rarely names the film, and the answer is often buried in the comments. This job reads a YouTube playlist of those saved clips, works out which movie or series each one shows, and publishes the list for Telly's **Watch Later** row, with where each title streams.
+
+It runs on a Mac at home and serves the list on the home network. The TV only downloads the finished list.
+
+## How it works
+
+`clips.py` runs every 6 hours (and at login) under launchd:
+
+1. Reads the playlist with yt-dlp. Public and unlisted playlists need no key. YouTube's own Watch Later list can't be read, so save clips to a playlist of your own.
+2. For each new clip, gathers clues: title, description, tags and top comments.
+3. Asks Claude to name the work, 12 clips per call, through the signed-in [Claude Code](https://claude.com/claude-code) CLI (`claude -p` with a JSON schema). No API key is needed.
+4. Confirms each answer in TMDB (the year must agree within one), then fetches artwork, logo, rating, trailer and US availability on the services Telly knows.
+5. Writes `feed/clips.json`, served at `http://<your-mac>.local:8787/clips.json`.
+
+Clues and answers are cached in `~/Library/Application Support/telly-clips/state.json`, so each clip is read and identified once. Availability is checked on every run, and TMDB details refresh weekly. Low-confidence answers, and titles TMDB can't confirm, are listed under `unresolved` and never reach the TV. Deleted and private clips are listed under `unavailable`. The playlist is only read, never changed.
+
+## Set up
+
+You need macOS with Homebrew Python 3, the Claude Code CLI signed in, and a TMDB API read access token.
+
+1. Put your settings in `~/.config/telly/env`:
+
+   ```sh
+   TMDB_READ_ACCESS_TOKEN=...
+   TELLY_CLIPS_PLAYLIST=PL...   # the list= part of the playlist's URL
+   ```
+
+2. Install the two launch agents, a private yt-dlp, and the feed server:
+
+   ```sh
+   tools/clips/install.sh
+   launchctl kickstart -k gui/$(id -u)/dev.telly.clips   # run now instead of waiting
+   tail -f ~/Library/Application\ Support/telly-clips/clips.log
+   ```
+
+3. Build the TV app with the feed's address (see the main README):
+
+   ```sh
+   export TELLY_CLIPS_URL=http://<your-mac>.local:8787/clips.json
+   ```
+
+`tools/clips/uninstall.sh` removes the agents. Add `--all` to remove the cached data as well.
+
+## On the TV
+
+`Clips.java` pulls the feed at most every 30 minutes and keeps the last good copy, so Watch Later still works when the Mac is off. Plain HTTP is allowed only to `*.local` hosts (`res/xml/network_security_config.xml`). Removing a title on the TV hides it on that TV only.

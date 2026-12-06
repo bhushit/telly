@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style name="Theme.Couch" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@drawable/bg_default</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:colorBackground">#FF06070F</item>
+        <!-- Stronger shadows than the platform default, so a focused tile's coloured glow shows on a dark screen. -->
+        <item name="android:spotShadowAlpha">0.75</item>
+        <item name="android:ambientShadowAlpha">0.45</item>
+    </style>
+    <style name="Theme.Couch.Trailer" parent="@style/Theme.Couch">
+        <item name="android:windowBackground">#000000</item>
+    </style>
+</resources>
