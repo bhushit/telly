@@ -45,6 +45,8 @@
         android:theme="@style/Theme.Couch">
 
         <activity android:name=".TrailerActivity" android:theme="@style/Theme.Couch.Trailer" android:exported="false" />
+        <!-- Exported only to adb (DUMP) so it can be opened directly for testing. -->
+        <activity android:name=".PickerActivity" android:theme="@style/Theme.Couch.Trailer" android:exported="true" android:permission="android.permission.DUMP" />
         <activity android:name=".ReelActivity" android:theme="@style/Theme.Couch.Trailer" android:exported="false" />
         <activity
             android:name=".HomeActivity"

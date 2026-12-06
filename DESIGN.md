@@ -108,11 +108,43 @@ Entries come from the apps (Android's Watch Next), and only the app that wrote a
 
 One row for everything the household meant to watch: titles bookmarked in the hero, then titles from YouTube clips and Instagram Reels (`tools/clips`). Imported titles on our services come first. Cards use the title's landscape artwork. Under the selected card: the service logo and name, "Rent or buy", or "Not on your apps".
 
+- The first card is **Pick Tonight**: one white star on a royal purple gradient (`Tv.pickSurface`), nothing else. Like any card, its name and "Watch trailers" show beneath it when focused.
+- Rows run to the screen's left edge, and nothing clips a focused card, so the first card grows without being cut and cards scrolled past show at the edge. Faces still start at the inset.
 - OK brings the title into the hero with its reason, "From a clip you saved", as the badge. A title none of our services carries shows **Rent or Buy**, which opens Google TV search for it.
 - Clip titles swap the bookmark for **⋯**: *Your Saved Clip* (or *Your Saved Recap*) opens the clip in the YouTube app as a reminder; *Remove from Watch Later* hides it on this TV. Holding OK on a card opens the same menu, with *Watch* and *Trailer* first.
 - *Your Saved Reel* opens Instagram’s player centred on black. Size the player for the full portrait frame and leave `REEL_CHROME` (80 dp) for Instagram’s player controls and attribution. OK pauses or plays. If the embed is unavailable, centre the original post’s 144 dp QR code (`REEL_QR`) with the title and scan instructions.
 - The official trailer is the preview; the saved clip only plays when asked for.
 - The focused card always sits wholly inside the side margins as the row scrolls.
+
+## Pick Tonight
+
+A screen for choosing what to watch: trailers play one after another, as in the reel Netflix shows after something ends, but opened when we want it and filled from what we choose. Opened from the first card in Home's Watch Later row, or Apps → Telly → **Pick Tonight** (`PickerActivity`). Its mark is a single star (`ic_pick`), on the card, the Apps tile and beside the page title. A first version, meant to change as we use it.
+
+- **Layout.** The `PAGE` title at the inset with three menus at the top right, reading like a sentence: **Everything ▾ · Movies & Shows ▾ · Any Genre ▾**, then the shuffle toggle. The trailer sits in a 496 dp 16:9 box on the right (`PREVIEW`), with the title beside it in the hero's order (logo, metadata, a three-line description, actions) resting on the box's bottom edge. A 3 dp progress line runs under the box. *Up Next* is a row of six-across cards below: the titles already played sit off to the left, then the playing one (labelled *Now Playing*), then what comes next. The playing card rests at the inset; Left scrolls back to earlier titles. The focused card shows its title. The title's artwork fills the page behind everything at 50%, under a dark shade, and crossfades with each title.
+- **Above the title, where it came from**, quietly: a 14 dp mark and a `LABEL` word, no pill. All marks are one colour, at the label's grey: YouTube's play badge and *Saved Clip*, Instagram's camera and *Saved Reel*, a bookmark and *Saved*, or a rising line and *Trending*.
+- **One metadata line**: the service mark, a film or TV mark for movie or show, the year, how long it takes, then as many genres as fit whole: "[N] [film] 2024 · 1h 52m · Action · Science Fiction", "[N] [tv] 2019 · 4 Seasons · 43m · Crime" (`Discovery.year`, `Discovery.length`, fetched from TMDB as each title comes up). A genre that doesn't fit is left off rather than cut mid-word. No age rating: it's for choosing between grown-ups, and the line needs the room.
+- **Order.** Watch Later comes in a fresh random order on every visit; All takes turns between this week's trending titles and Watch Later. A small round shuffle toggle after the shelves turns this off (Watch Later then plays as saved); it's on by default, remembered, and its icon fades when off. Turning it back on deals a fresh order.
+- **The menus** are pills showing their current choice and a chevron, on a soft wash (`CHOSEN`), white with dark ink when focused. OK opens a `TvMenu` list.
+  - *From*: **Everything** (this week's trending titles, Watch Later and popular titles on our apps, taking turns), **Watch Later**, or **New & Popular** (trending and popular, no Watch Later).
+  - *Show*: **Movies & Shows**, **Movies** or **Shows**.
+  - *Genres*: several at once (ticks; the menu stays open), from nine groups that fold TMDB's movie and TV names together (Sci-Fi & Fantasy covers "Science Fiction", "Fantasy" and "Sci-Fi & Fantasy"). **Any Genre** clears them. The pill reads "Any Genre", the one genre, or "2 Genres". The list refills when the menu closes.
+  - Choices last for the visit. If the trailer playing still fits, it keeps playing; otherwise the first match plays.
+  - Menus drop down from the pill, left edges aligned (`TvMenu.show(…, below)`).
+  - When the menus change, the Up Next cards slide in afresh (14 dp, `SLOW`, 70 ms apart) and a toast says "Up Next updated", so the change is plain. No count or summary beside the header: the pills already say what's chosen. Confirmations (Not Interested, More Like This) are toasts at the bottom centre, clear of the menus.
+  - Menus here don't dim the page: a translucent layer over the playing video makes the TV composite it differently, which flickers.
+- **While a trailer loads**, the empty progress line under the box breathes (alpha 0.2 to 0.75), and stops when the picture appears.
+- **Up Next** adds the next dozen cards as focus nears the end of the row, so the whole list can be browsed without loading every image at once.
+- **Activity log.** Pick Tonight and the hero's bookmark write what we do to `files/signals.jsonl` (`Signals`): trailers shown, finished, skipped or stopped (with how far and how long), saved, removed, not interested, more like this and opened, each with the title, kind, genres, service, source and the menus' choices. It stays on the TV; the DUMP broadcast prints a summary.
+- **Popular titles** come from TMDB's most popular movies and shows streaming on our services in the US (`Discovery.refreshPool`, about 80 titles with trailers, rebuilt in the background at most daily). They're labelled *Popular* with the rising-line mark. Trailers whose uploaders block embedding are dropped as soon as they fail.
+- **Actions:** **Watch** (opens the title in its app), the bookmark, Next, and **⋯**, which opens a menu (`TvMenu`) with *More Like This*, *Already Watched* and *Not Interested*.
+  - *More Like This* finds up to five similar titles (TMDB recommendations) that are on our apps and have trailers, and puts them right after the current one, labelled "★ Like {title}".
+  - *Already Watched* does what *Not Interested* does, but is remembered (and logged) as seen rather than unwanted: the start of a rewatch list.
+  - Both can be undone in Settings → *Hidden from Pick Tonight · Show again* (the row appears only while something is hidden). Titles come back to Pick Tonight; those that also left Watch Later stay off it.
+  - *Not Interested* plays the next trailer at once, never shows the title in Pick Tonight again, and takes it off Watch Later if it was there. A toast confirms it.
+- **Titles we've started** (in Continue Watching) are left out of Pick Tonight.
+- The bookmark is filled for anything on Watch Later. On a title that isn't, it saves it (the same list as the hero's bookmark). On one that is, it takes it off: a saved title is unsaved, and a clip or Reel is hidden on this TV, as *Remove from Watch Later* does on Home. OK on an Up Next card plays it. Fast-forward and rewind on the remote skip; play/pause pauses.
+- **Nothing is drawn over the player.** YouTube shows its title, a pause button and its logo for about 3 s whenever playback starts, so each trailer warms up muted and hidden for those seconds (`WARM_MS`), then appears with sound. The still holds the box meanwhile. Trailers therefore open a few seconds in, past the studio cards, and move on 6 s before the end, before the credits, release date and YouTube's suggestions. The next trailer warms up while the current one plays, so Next takes about half a second.
+- Sound is on. Trailers keep the screen awake, and stop after 20 minutes without a key press.
 
 ## Changing Home: the app menu and Move
 

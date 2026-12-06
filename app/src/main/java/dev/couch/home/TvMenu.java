@@ -20,12 +20,36 @@ final class TvMenu extends FrameLayout {
     static final class Item {
         final String label;
         final Runnable action;
+        /** Whether the row has a check column, and whether choosing it keeps the menu open (multi-select). */
+        final boolean checkable, stays;
+        /** Ticked; a multi-select's action may change other items' ticks too. */
+        boolean on;
 
         Item(String label, Runnable action) {
+            this(label, action, false, false, false);
+        }
+
+        private Item(String label, Runnable action, boolean checkable, boolean stays, boolean on) {
             this.label = label;
             this.action = action;
+            this.checkable = checkable;
+            this.stays = stays;
+            this.on = on;
+        }
+
+        /** One of several: ticked when it's the current choice; choosing it closes the menu. */
+        static Item choice(String label, boolean on, Runnable action) {
+            return new Item(label, action, true, false, on);
+        }
+
+        /** Part of a multi-select: OK ticks or unticks it and the menu stays open. */
+        static Item toggle(String label, boolean on, Runnable action) {
+            return new Item(label, action, true, true, on);
         }
     }
+
+    private final List<Item> shown = new java.util.ArrayList<>();
+    private final List<Runnable> repaints = new java.util.ArrayList<>();
 
     private final LinearLayout panel;
     private Runnable onClose;
@@ -45,7 +69,16 @@ final class TvMenu extends FrameLayout {
         addView(panel, new LayoutParams(Tv.dp(ctx, 220), ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
-    private boolean open;
+    private boolean open, dropDown, dims = true;
+
+    /**
+     * Whether the page dims behind the menu. Off over a playing video: a translucent layer over the player makes the
+     * TV composite the video differently, which shows as a flicker.
+     */
+    void setDims(boolean on) {
+        dims = on;
+        setBackgroundColor(on ? 0x59000000 : 0x00000000);
+    }
 
     boolean isShowing() {
         return open;
@@ -56,9 +89,18 @@ final class TvMenu extends FrameLayout {
      * @param onClose runs after the menu closes, whether or not an item was chosen
      */
     void show(View anchor, String title, List<Item> items, Runnable onClose) {
+        show(anchor, title, items, onClose, false);
+    }
+
+    /** With {@code below}, drops down from the anchor's left edge, as a menu button's list does. */
+    void show(View anchor, String title, List<Item> items, Runnable onClose, boolean below) {
+        dropDown = below;
         this.anchor = anchor;
         this.onClose = onClose;
         panel.removeAllViews();
+        shown.clear();
+        repaints.clear();
+        shown.addAll(items);
         TextView heading = Tv.text(getContext(), Tv.Type.LABEL);
         heading.setText(title);
         heading.setSingleLine(true);
@@ -69,6 +111,8 @@ final class TvMenu extends FrameLayout {
         animate().cancel();
         panel.animate().cancel();
         panel.setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
+        // Start the dim from clear, or it shows at full strength for a frame before fading in.
+        if (Tv.motion() && dims) getBackground().setAlpha(0);
         setVisibility(VISIBLE);
         setAlpha(1f);
         // Place the panel once both it and the anchor have been measured, then let it grow out of the tile.
@@ -78,11 +122,10 @@ final class TvMenu extends FrameLayout {
                     if (!open) return;
                     boolean right = place(anchor);
                     panel.setPivotX(right ? 0 : panel.getWidth());
-                    panel.setPivotY(Tv.dp(getContext(), 24));
+                    panel.setPivotY(dropDown ? 0 : Tv.dp(getContext(), 24));
                     panel.setVisibility(VISIBLE);
                     if (panel.getChildCount() > 1) panel.getChildAt(1).requestFocus();
                     if (Tv.motion()) {
-                        getBackground().setAlpha(0);
                         android.animation.ValueAnimator dim = android.animation.ValueAnimator.ofInt(0, 255);
                         dim.setDuration(Tv.STANDARD);
                         dim.addUpdateListener(a -> getBackground().setAlpha((int) a.getAnimatedValue()));
@@ -130,14 +173,39 @@ final class TvMenu extends FrameLayout {
         row.setFocusableInTouchMode(true);
         android.graphics.drawable.GradientDrawable bg = Tv.rowSurface(ctx, false, 0x00000000);
         row.setBackground(bg);
-        Tv.FocusPaint paint = f -> {
-            bg.setColor(Tv.blend(0x00FFFFFF, Tv.FOCUS_FILL, f));
-            row.setTextColor(Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f));
+        android.graphics.drawable.Drawable check = item.checkable ? ctx.getDrawable(R.drawable.ic_check).mutate() : null;
+        if (check != null) {
+            int size = Tv.dp(ctx, 15);
+            check.setBounds(0, 0, size, size);
+            row.setCompoundDrawablePadding(Tv.dp(ctx, 8));
+        }
+        float[] focus = {0f};
+        Runnable repaint = () -> {
+            int ink = Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, focus[0]);
+            row.setTextColor(ink);
+            if (check != null) {
+                check.setTint(ink);
+                check.setAlpha(item.on ? 255 : 0);
+                row.setCompoundDrawables(null, null, check, null);
+            }
         };
+        repaints.add(repaint);
+        Tv.FocusPaint paint = f -> {
+            focus[0] = f;
+            bg.setColor(Tv.blend(0x00FFFFFF, Tv.FOCUS_FILL, f));
+            repaint.run();
+        };
+        paint.apply(0f);
         row.setOnFocusChangeListener((v, has) -> Tv.focus(row, has, paint));
         row.setOnClickListener(
                 v -> {
                     Runnable action = item.action;
+                    if (item.stays) {
+                        item.on = !item.on;
+                        action.run();
+                        for (Runnable r : repaints) r.run();
+                        return;
+                    }
                     dismiss();
                     action.run();
                 });
@@ -170,7 +238,15 @@ final class TvMenu extends FrameLayout {
         int margin = Tv.dp(getContext(), Tv.INSET);
         int x, y;
         boolean right = true;
-        if (r.width() > w * 3 / 2) {
+        if (dropDown) {
+            // A menu button: just under it, left edges aligned, flipped to its right edge near the screen's.
+            x = r.left;
+            if (x + w > getWidth() - margin) {
+                x = r.right - w;
+                right = false;
+            }
+            y = r.bottom + gap / 2;
+        } else if (r.width() > w * 3 / 2) {
             // A wide anchor such as a settings row: just below it, aligned to its right edge.
             x = r.right - w;
             y = r.bottom + gap / 2;
@@ -209,6 +285,15 @@ final class TvMenu extends FrameLayout {
             lp.topMargin = Tv.dp(ctx, 24);
             addView(text, lp);
             setVisibility(GONE);
+        }
+
+        /** Moves the toast to the bottom centre, for screens whose top is busy (Pick Tonight's menus). */
+        void atBottom(int marginPx) {
+            LayoutParams lp = (LayoutParams) text.getLayoutParams();
+            lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            lp.topMargin = 0;
+            lp.bottomMargin = marginPx;
+            text.setLayoutParams(lp);
         }
 
         /** Shows briefly. */

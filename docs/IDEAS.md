@@ -8,12 +8,18 @@ Each idea should answer: **what job does it do, and why would we use it over sto
 
 ## Next up
 
-### Trailer previews in the hero
-Rest on a title for about two seconds and a muted trailer fades in, as Netflix and Apple TV do. Most picks already carry an official trailer (TMDB's YouTube links), and Home already plays them full screen.
+### Trailer previews
+Rest on a title for about two seconds and a muted trailer fades in, as Netflix and Apple TV do. **Not in the hero** (decided 2026-12-06); somewhere else, such as a row card, a details panel or a full-width band. Most picks already carry an official trailer (TMDB's YouTube links), and Home already plays them full screen.
 - **Constraint:** it plays through YouTube's embedded player, and YouTube's rules don't allow blocking or modifying their player. The title and buttons can't sit on top of a playing trailer. It needs its own clear area of the hero, or the text steps aside while it plays.
 - Some trailers can't be embedded; those stay as stills.
 - **Do first:** a quick test on the onn for start time, quality and YouTube branding, before designing around it.
 - **Do this one together:** we want to be there in person when we try it (2026-12-01).
+- **First test on the onn (2026-12-06),** with a throwaway test screen (since removed; Pick Tonight uses what it learned). The IFrame Player API, muted, `controls=0`:
+  - **Start:** about 3 s from load to picture (ready at about 1.2 s), about 5 s on the first load after install.
+  - **Quality follows the box:** 480p in a three-across row card, 720p in a 520 dp panel, 1080p in a full-width band. Some trailers offer 4K; we still got 1080p.
+  - **YouTube chrome:** while loading, and for about 3 s after any playback starts (including autoplay, and again after a seek), it shows the video title, channel, a pause button, Share, "More videos" and the YouTube logo. Pick Tonight hides the player until that has passed; see DESIGN.md. Check this against YouTube's terms.
+  - **Captions turn themselves on** when muted, and draw outside a letterboxed picture. `unloadModule('captions')` on ready and on play turned them off.
+  - Studio watermarks (NETFLIX, Apple TV) are burned into the video and stay.
 
 ### ~~Movies from saved recap Shorts~~ (built 2026-12-01)
 Now the Watch Later row: see [`tools/clips`](../tools/clips/README.md) and [`DESIGN.md`](../DESIGN.md) → Watch Later. Open follow-ups: the two clips it couldn't place, and a quick check of the one medium-confidence match (*Waiting…*).
@@ -100,8 +106,33 @@ The direction: the TV is big real estate we own, useful all day, fed by agents o
 
 ## Screens to revisit
 
-### Pick Tonight
-Two people deciding what to watch, in under two minutes: picks across services, keep or skip, a shortlist of two or three, one press to open. Parked because deciding inside one app (with trailer previews) already works well. The cross-service gap matters more once personal picks and trailer previews exist. Its screen still uses the older styles.
+### Pick Tonight → a trailer picker
+Two people deciding what to watch, in under two minutes. The old screen (picks, keep or skip, a shortlist, one press to open) still uses the older styles.
+
+**Discussed and built (2026-12-06)** unless marked open:
+- **Where a title came from** (built: a small YouTube, Instagram, bookmark or trending mark with a quiet word). Three sources feed it: titles saved in Telly, YouTube clips and Instagram Reels (`tools/clips`). Show which, quietly, as the hero does with its badge ("From a clip you saved", "From a Reel you saved"). Also decide what Save means for a title that is already a clip or Reel.
+- **Removing what we've watched** (built in Pick Tonight: the bookmark takes a title off Watch Later, and titles in Continue Watching are left out; open: doing the same on Home's Watch Later). A title watched from a clip or Reel should be able to leave the list, here and on Home (Home already has *Remove from Watch Later*, which hides a clip title on this TV). Possibly a Remove button beside Save, or done automatically once Continue Watching shows we started it.
+- **Not Interested and More Like This** (built, in the ⋯ menu). Undo: Settings → *Hidden from Pick Tonight · Show again* (built).
+- **The menus** (built): *Everything ▾ · Movies & Shows ▾ · Any Genre ▾*, genres multi-select, with a wider pool of popular titles on our apps behind them. Open: a better name than "Everything"; a bigger pool if filters run thin.
+- **Activity log for Personal picks** (built 2026-12-06): `Signals` records trailers shown, finished, skipped and stopped (how far, how long), saves, removals, not interested, more like this and opens, with source, genres, kind, service and filters. Next: sync it to the Mac mini with the now-playing log, and use it to choose what All shows first.
+- **"You started this a while ago"** (later, part of Personal picks). Titles left in Continue Watching for a long time could come back as a gentle suggestion to finish them.
+- **Already Watched** (built, in the ⋯ menu): kept apart from Not Interested, so we know what we've seen.
+- **Rewatch and classics** (later). Sometimes we want something we loved again, or an old classic rather than this week's new. A *From* option such as *Rewatch* (titles marked Already Watched, finished in Continue Watching, or long gone from it) and *Classics* (highly rated older titles on our apps, from TMDB's discover sorted by rating with a vote floor).
+- **Shuffle animation** (later, an easter egg). Each time shuffle deals a new order, the Up Next cards fly in and shuffle like a deck for a second or two.
+- **Check mismatched trailers** (open, low priority). A few titles from clips and Reels play the wrong trailer (*Ghost Mansion* played *The Haunted Mansion*): either TMDB lists the wrong video or `tools/clips` matched the wrong title. Few enough to live with for now.
+- **Shuffle** (built: on by default, with a small toggle beside the shelves). Watch Later always starts with the same titles in the same order. Shuffle it each time Pick Tonight opens, or offer a Shuffle choice.
+- **Trim each trailer's ending** (built: 6 s early). The last seconds are usually credits, a release date or YouTube's suggestions. Move on a few seconds before the end (today it's 1 s).
+- **Source, briefly** (built). **Genres** now have their own line; next, they could become filters. Show where a title came from without a sentence taking up space: a small mark (YouTube, Instagram, bookmark) or one word ("Clip", "Reel", "Saved", "Trending") in the metadata line.
+- **Runtime** (built in Pick Tonight; open: the hero). For deciding, length matters: a movie's runtime, a show's seasons and episode length. TMDB has `runtime`, `number_of_seasons` and `episode_run_time`. Decide where it goes (the metadata line, beside the rating?) and whether the hero sheds something to make room.
+
+**Built a first version (2026-12-06):** see [`DESIGN.md`](../DESIGN.md) → Pick Tonight. Next: try where filters and genres work best (chips, buttons or categories), the bigger TMDB pool, Not interested, and More like this.
+
+**New direction (2026-12-06):** a dedicated screen for choosing, like the trailer reel Netflix shows after something finishes: trailers play one after another and we save the good ones for later. Netflix's version decides when it appears and what's in it, and has no filters. Ours opens when we want and we choose what feeds it:
+- **Sources:** trending, Watch Later (saved clips), the saved list, and "more like this" from TMDB recommendations, which is how a list expands.
+- **Filters:** movies or shows, genres, and services, as a clear UI along the top.
+- **Playback:** the full-width band from the trailer test (1080p), title and buttons outside the picture, the next trailer starting by itself.
+- **Actions:** save, not interested, open in its app, more like this. Saves and skips feed Personal picks.
+- **Needs:** a bigger pool than today's trending edition (about 18 titles); TMDB discover by type and genre, filtered to our services, can supply it. Preload the next trailer so there is no 3-second gap.
 
 ### Briefing
 One finished edition of a narrated story with a still, a headline, a source and a duration. Still uses the older styles.

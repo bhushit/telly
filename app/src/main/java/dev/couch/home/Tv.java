@@ -46,6 +46,8 @@ final class Tv {
     /** Space for Instagram's player chrome, and the size of a phone handoff code. */
     static final int REEL_CHROME = 80, REEL_QR = 144;
     static final int PLAYER_BACKGROUND = 0xFF000000;
+    /** Pick Tonight: the trailer box's width (16:9), and the text column beside it. */
+    static final int PREVIEW = 496, PREVIEW_COPY = 320;
 
     /** Face width when {@code count} faces exactly span the column between the insets. */
     static int faceWidth(int screenWidthDp, int count) {
@@ -194,6 +196,8 @@ final class Tv {
     static final int GLASS = 0x400B0E13, GLASS_EDGE = 0x4DFFFFFF;
     /** A focused button: solid near-white with dark ink. */
     static final int FOCUS_FILL = 0xFFF5F5F7, FOCUS_INK = 0xFF15181D;
+    /** A chosen option at rest, such as a Pick Tonight shelf: a soft white wash. */
+    static final int CHOSEN = 0x33FFFFFF;
 
     /**
      * A button's background. Focus changes colour only, never size, so a focused button never
@@ -204,6 +208,14 @@ final class Tv {
         bg.setCornerRadius(dp(ctx, 24));
         bg.setColor(focused ? FOCUS_FILL : GLASS);
         if (!focused) bg.setStroke(Math.max(1, dp(ctx, .75f)), GLASS_EDGE);
+        return bg;
+    }
+
+    /** Pick Tonight's card: a royal purple deepening into night. */
+    static GradientDrawable pickSurface(Context ctx) {
+        GradientDrawable bg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, new int[] {0xFF7B4FD0, 0xFF4A2A96, 0xFF221447});
+        bg.setCornerRadius(dp(ctx, CORNER));
         return bg;
     }
 

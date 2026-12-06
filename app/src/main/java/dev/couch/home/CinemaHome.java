@@ -121,6 +121,8 @@ final class CinemaHome extends FrameLayout {
         stack.setPadding(dp(HOME_INSET_DP), 0, 0, dp(Tv.SAFE_BOTTOM));
         stack.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> settle(false));
         stack.setClipToPadding(false);
+        // A focused card grows past its row's edge; without this the stack cut it off at the inset.
+        stack.setClipChildren(false);
         addView(stack, new LayoutParams(MATCH, WRAP, Gravity.BOTTOM));
 
         details = new LinearLayout(ctx);
@@ -297,13 +299,15 @@ final class CinemaHome extends FrameLayout {
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.setClipToPadding(false);
         LinearLayout row = new LinearLayout(ctx);
-        row.setPadding(dp(RING_DP), dp(RING_DP), dp(HOME_INSET_DP), 0);
+        // The row runs to the screen's left edge, so a focused first card can grow without being cut, and cards
+        // scrolled past show at the edge as in the Apple TV app. Faces still start at the inset.
+        row.setPadding(dp(HOME_INSET_DP - RING_DP), dp(RING_DP), dp(HOME_INSET_DP), 0);
         row.setClipToPadding(false);
         row.setClipChildren(false);
         scroll.addView(row);
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(MATCH, WRAP);
         scrollParams.topMargin = dp(4);
-        scrollParams.leftMargin = -dp(2 * RING_DP);
+        scrollParams.leftMargin = -dp(HOME_INSET_DP);
         section.addView(scroll, scrollParams);
         section.setVisibility(GONE);
         stack.addView(section, new LinearLayout.LayoutParams(MATCH, WRAP));
@@ -843,11 +847,29 @@ final class CinemaHome extends FrameLayout {
     private void toggleSave() {
         Discovery.Pick movie = current();
         int i = indexOf(saved, movie.key);
+        Signals.log(getContext(), i < 0 ? "saved" : "removed", movie, "hero", null);
         if (i < 0) saved.add(0, movie);
         else saved.remove(i);
         Discovery.saveList(getContext(), saved);
         stamp++;
         renderFeature();
+    }
+
+    /** Titles can be saved or removed elsewhere too (Pick Tonight); pick up the stored lists when Home comes back. */
+    void reloadSaved() {
+        List<Discovery.Pick> stored = Discovery.stored(getContext(), "saved");
+        List<Discovery.Pick> shown = Clips.cached(getContext());
+        if (keys(stored).equals(keys(saved)) && keys(shown).equals(keys(clips))) return;
+        saved = new ArrayList<>(stored);
+        clips = new ArrayList<>(shown);
+        stamp++;
+        renderFeature();
+    }
+
+    private static List<String> keys(List<Discovery.Pick> list) {
+        List<String> out = new ArrayList<>();
+        for (Discovery.Pick p : list) out.add(p.key);
+        return out;
     }
 
     void setClips(List<Discovery.Pick> list) {
@@ -891,7 +913,8 @@ final class CinemaHome extends FrameLayout {
         }
         if (shelfMode == 2) {
             renderFeature();
-            int next = Math.min(Math.max(at, 0), rows[2].getChildCount() - 1);
+            // The Pick Tonight card comes first, so a title's card is one further along.
+            int next = Math.min(Math.max(at, 0) + 1, rows[2].getChildCount() - 1);
             if (next >= 0) rows[2].getChildAt(next).requestFocus();
         } else renderFeature();
     }
@@ -986,7 +1009,8 @@ final class CinemaHome extends FrameLayout {
                     return true;
                 });
             }
-        else
+        else {
+            pickTonightCard(cards);
             for (Discovery.Pick item : watchLater()) {
                 View card = addCard(
                         cards,
@@ -1002,6 +1026,19 @@ final class CinemaHome extends FrameLayout {
                     return true;
                 });
             }
+        }
+    }
+
+    /** The first card in Watch Later opens Pick Tonight: one star on royal purple. Its name shows beneath on focus. */
+    private void pickTonightCard(LinearLayout cards) {
+        View ring = addCard(cards, "Pick Tonight", "Watch trailers", null, null, 0,
+                () -> owner.openCouch(AppsPage.PICK));
+        FrameLayout face = (FrameLayout) ((FrameLayout) ring).getChildAt(0);
+        face.removeAllViews();
+        face.setBackground(Tv.pickSurface(getContext()));
+        ImageView star = new ImageView(getContext());
+        star.setImageResource(R.drawable.ic_pick);
+        face.addView(star, new LayoutParams(dp(36), dp(36), Gravity.CENTER));
     }
 
     /**

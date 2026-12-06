@@ -96,13 +96,17 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
 
     /** A title none of our services carry: search for it, so Google TV can show where to rent or buy it. */
     private void rentOrBuy(Discovery.Pick pick) {
+        start(whereToWatch(this, pick));
+    }
+
+    static Intent whereToWatch(Context ctx, Discovery.Pick pick) {
         Intent search = new Intent("android.search.action.GLOBAL_SEARCH")
                 .putExtra(android.app.SearchManager.QUERY, pick.title)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        if (search.resolveActivity(getPackageManager()) == null)
+        if (search.resolveActivity(ctx.getPackageManager()) == null)
             search = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
                     "market://search?c=movies&q=" + android.net.Uri.encode(pick.title)));
-        start(search);
+        return search;
     }
 
     private boolean clipsLoading;
@@ -156,6 +160,7 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
         screen.setActive(true);
         loadApps();
         loadWatchItems();
+        screen.reloadSaved();
         resumed = true;
         refreshDiscovery();
         refreshClips();

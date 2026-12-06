@@ -348,6 +348,66 @@ final class Discovery {
         return edition;
     }
 
+    // ---------------------------------------------------------------- Pick Tonight's wider pool
+
+    /** Pages of each kind (movies, shows) to take from TMDB's discover lists, 20 titles a page. */
+    private static final int POOL_PAGES = 3;
+    private static final int POOL_SCHEMA = 1;
+
+    /** Popular movies and shows streaming on our services, with trailers: the wider list behind Pick Tonight. */
+    static List<Pick> pool(Context ctx) {
+        return stored(ctx, "pool");
+    }
+
+    static boolean poolDue(Context ctx) {
+        long age = System.currentTimeMillis() - prefs(ctx).getLong("pool_updated", 0);
+        return !BuildConfig.TMDB_TOKEN.isEmpty()
+                && (age < 0 || age >= DAY || prefs(ctx).getInt("pool_schema", 0) < POOL_SCHEMA);
+    }
+
+    /**
+     * Rebuilds the pool: TMDB's most popular movies and shows on our services in the US, each looked up for its
+     * trailer, logo and artwork. A few hundred requests, so it runs in the background, at most daily.
+     */
+    static synchronized List<Pick> refreshPool(Context ctx) throws Exception {
+        if (!poolDue(ctx)) return pool(ctx);
+        StringBuilder ids = new StringBuilder();
+        for (Service s : Service.values())
+            for (int id : s.tmdbIds) ids.append(ids.length() == 0 ? "" : "%7C").append(id);
+        List<String> keys = new ArrayList<>();
+        for (String kind : new String[] {"movie", "tv"})
+            for (int page = 1; page <= POOL_PAGES; page++) {
+                JSONArray rows = api("discover/" + kind + "?with_watch_providers=" + ids
+                        + "&watch_region=US&with_watch_monetization_types=flatrate&sort_by=popularity.desc"
+                        + "&include_adult=false&language=en-US&page=" + page).getJSONArray("results");
+                for (int i = 0; i < rows.length(); i++) keys.add(kind + "/" + rows.getJSONObject(i).getInt("id"));
+            }
+        List<Pick> out = new ArrayList<>();
+        for (String key : keys) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+            try {
+                JSONObject item = api(key + "?append_to_response=watch%2Fproviders,images,videos,"
+                        + (key.startsWith("tv/") ? "content_ratings" : "release_dates")
+                        + "&include_image_language=null,en&language=en-US");
+                JSONObject us = item.getJSONObject("watch/providers").getJSONObject("results").optJSONObject("US");
+                JSONArray offers = us == null ? null : us.optJSONArray("flatrate");
+                if (offers == null) continue;
+                Service service = null;
+                for (Service s : Service.values()) if (s.offeredIn(offers)) { service = s; break; }
+                if (service == null) continue;
+                Pick built = build(key, item, service, false, true);
+                if (built != null && !built.trailer.isEmpty()) out.add(built);
+            } catch (JSONException | IOException skipped) {
+                // One title failing doesn't spoil the rest.
+            }
+        }
+        if (out.isEmpty()) throw new IOException("Empty pool");
+        prefs(ctx).edit().putString("pool", encode(out)).putLong("pool_updated", System.currentTimeMillis())
+                .putInt("pool_schema", POOL_SCHEMA).apply();
+        Log.i("CouchDiscovery", "Refreshed pool: " + out.size() + " titles");
+        return out;
+    }
+
     /**
      * A hero title from a TMDB details response (with watch/providers, images, videos and ratings appended).
      * With {@code needArt}, returns null when there is no clean 16:9 backdrop; otherwise falls back to TMDB's own.
@@ -468,6 +528,37 @@ final class Discovery {
         Where w = where(item.optJSONObject("watch/providers"), installed);
         Service s = w == null ? null : w.service;
         return build(key, item, s, w != null && w.rent(), false);
+    }
+
+    /**
+     * How long a title takes to watch, for deciding: a movie's runtime ("1h 52m"), or a show's seasons ("3 Seasons")
+     * or, with one season, its episodes ("8 Episodes"), with an episode's length ("· 45m") when TMDB has it.
+     * Empty when unknown.
+     */
+    static String length(JSONObject details, boolean show) {
+        if (!show) return duration(details.optInt("runtime"));
+        int seasons = details.optInt("number_of_seasons"), episodes = details.optInt("number_of_episodes");
+        String count = seasons > 1 ? seasons + " Seasons" : episodes > 1 ? episodes + " Episodes"
+                : episodes == 1 ? "1 Episode" : "";
+        JSONArray runs = details.optJSONArray("episode_run_time");
+        int each = runs != null && runs.length() > 0 ? runs.optInt(0) : 0;
+        JSONObject last = details.optJSONObject("last_episode_to_air");
+        if (each <= 0 && last != null) each = last.optInt("runtime");
+        String per = duration(each);
+        if (count.isEmpty()) return per;
+        return per.isEmpty() ? count : count + " · " + per;
+    }
+
+    /** The year a movie came out or a show began ("2024"), or empty. */
+    static String year(JSONObject details, boolean show) {
+        String date = details.optString(show ? "first_air_date" : "release_date", "");
+        return date.length() >= 4 && date.substring(0, 4).matches("\\d{4}") ? date.substring(0, 4) : "";
+    }
+
+    private static String duration(int minutes) {
+        if (minutes <= 0) return "";
+        if (minutes < 60) return minutes + "m";
+        return minutes % 60 == 0 ? minutes / 60 + "h" : minutes / 60 + "h " + minutes % 60 + "m";
     }
 
     /** A TMDB API call, for Search. */

@@ -40,6 +40,11 @@ final class SettingsPage extends FrameLayout {
 
         void restoreWatch();
 
+        /** How many titles were marked Not Interested or Already Watched in Pick Tonight. */
+        int pickerHiddenCount();
+
+        void restorePicker();
+
         void allowListings();
 
         void allowLocation();
@@ -123,6 +128,9 @@ final class SettingsPage extends FrameLayout {
         int hiddenWatch = state.hiddenWatchCount();
         if (hiddenWatch > 0)
             row("Removed from Continue Watching", hiddenWatch + " · Show again", null, null, state::restoreWatch);
+        int hiddenPicks = state.pickerHiddenCount();
+        if (hiddenPicks > 0)
+            row("Hidden from Pick Tonight", hiddenPicks + " · Show again", null, null, state::restorePicker);
         row("Home Apps", state.homeArranged() ? "Your arrangement" : "Most used", null, null,
                 state.homeArranged() ? () -> state.resetHome(list.findViewWithTag("Home Apps")) : null);
 

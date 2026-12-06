@@ -51,6 +51,7 @@ public final class DumpReceiver extends BroadcastReceiver {
                     it.durationMs,
                     it.lastEngagementMs > 0 ? (now - it.lastEngagementMs) / 86_400_000f : -1f, why));
         }
+        dumpSignals(ctx);
         File f = new File(ctx.getFilesDir(), "now_playing.jsonl");
         Log.i(TAG, "now playing: " + (f.exists() ? f.length() + " bytes" : "no file"));
         if (!f.exists()) return;
@@ -94,5 +95,31 @@ public final class DumpReceiver extends BroadcastReceiver {
             if (t != null) for (String title : t) Log.i(TAG, "      " + title);
         }
         for (String line : tail) Log.i(TAG, "np " + line);
+    }
+
+    /** Telly's own activity log (Signals): counts per event, then the latest few lines. */
+    private static void dumpSignals(Context ctx) {
+        File f = Signals.file(ctx);
+        Log.i(TAG, "signals: " + (f.exists() ? f.length() + " bytes" : "no file"));
+        if (!f.exists()) return;
+        Map<String, Integer> counts = new java.util.TreeMap<>();
+        Deque<String> tail = new ArrayDeque<>();
+        try (BufferedReader r = new BufferedReader(new FileReader(f))) {
+            for (String line; (line = r.readLine()) != null; ) {
+                try {
+                    String event = new org.json.JSONObject(line).optString("event");
+                    counts.merge(event, 1, Integer::sum);
+                } catch (org.json.JSONException ignored) {
+                    // A torn line; skip it.
+                }
+                tail.addLast(line);
+                if (tail.size() > 15) tail.removeFirst();
+            }
+        } catch (java.io.IOException e) {
+            Log.i(TAG, "  unreadable: " + e.getMessage());
+            return;
+        }
+        Log.i(TAG, "  " + counts);
+        for (String line : tail) Log.i(TAG, "  " + line);
     }
 }

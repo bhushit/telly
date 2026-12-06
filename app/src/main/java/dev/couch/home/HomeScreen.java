@@ -290,6 +290,10 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         toast.flash(message);
     }
 
+    void reloadSaved() {
+        cinema.reloadSaved();
+    }
+
     /** Couch's own tiles on the Apps page. */
     void openCouch(String key) {
         switch (key) {
@@ -298,6 +302,9 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
                 break;
             case AppsPage.SEARCH:
                 openSearch();
+                break;
+            case AppsPage.PICK:
+                host.start(new Intent(ctx, PickerActivity.class));
                 break;
             case AppsPage.STORE:
                 Intent store = ctx.getPackageManager().getLeanbackLaunchIntentForPackage("com.android.vending");
@@ -575,6 +582,15 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         setWatchItems(rawWatch, rawAllowed);
         toast.flash("Continue Watching shows everything again");
         settings.refresh("Continue Watching");
+    }
+
+    @Override public int pickerHiddenCount() { return PickerActivity.hiddenCount(ctx); }
+
+    @Override
+    public void restorePicker() {
+        PickerActivity.showAgain(ctx);
+        toast.flash("Pick Tonight shows everything again");
+        settings.refresh("Home Apps");
     }
 
     @Override public void allowListings() { host.requestListingsPermission(); }
