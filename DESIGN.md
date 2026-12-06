@@ -106,10 +106,11 @@ Entries come from the apps (Android's Watch Next), and only the app that wrote a
 
 ## Watch Later
 
-One row for everything the household meant to watch: titles bookmarked in the hero, then titles from saved YouTube clips (`tools/clips`), those on our services first and those to rent or buy last. Cards use the title's landscape artwork. Under the selected card: the service logo and name, "Rent or buy", or "Not on your apps".
+One row for everything the household meant to watch: titles bookmarked in the hero, then titles from YouTube clips and Instagram Reels (`tools/clips`). Imported titles on our services come first. Cards use the title's landscape artwork. Under the selected card: the service logo and name, "Rent or buy", or "Not on your apps".
 
 - OK brings the title into the hero with its reason, "From a clip you saved", as the badge. A title none of our services carries shows **Rent or Buy**, which opens Google TV search for it.
 - Clip titles swap the bookmark for **⋯**: *Your Saved Clip* (or *Your Saved Recap*) opens the clip in the YouTube app as a reminder; *Remove from Watch Later* hides it on this TV. Holding OK on a card opens the same menu, with *Watch* and *Trailer* first.
+- *Your Saved Reel* opens Instagram’s player centred on black. Size the player for the full portrait frame and leave `REEL_CHROME` (80 dp) for Instagram’s player controls and attribution. OK pauses or plays. If the embed is unavailable, centre the original post’s 144 dp QR code (`REEL_QR`) with the title and scan instructions.
 - The official trailer is the preview; the saved clip only plays when asked for.
 - The focused card always sits wholly inside the side margins as the row scrolls.
 

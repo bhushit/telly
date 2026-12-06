@@ -31,7 +31,7 @@ Watching is only part of what a screen this size can do. Telly is meant to grow 
 
 - **A hero of this week's picks.** Trending movies and series from [TMDB](https://www.themoviedb.org), filtered to the streaming services you actually have, with title logos, ratings and timely badges like "New Episode Friday". **Watch** opens the title in its app; **Trailer** plays the official trailer; **Save** adds it to Watch Later.
 - **Continue Watching** from the apps that publish it (Android's Watch Next), most recently watched first. Hold OK on a card to resume it or remove it from Home.
-- **Watch Later** for titles you've saved, plus titles from YouTube clips you saved to a playlist. An agent on a Mac at home works out which film each clip is about ([`tools/clips`](tools/clips/README.md)).
+- **Watch Later** for titles you've saved, plus films and series identified from YouTube clips or sent by Muse from your Instagram saves. A Mac at home checks the titles and where they stream ([`tools/clips`](tools/clips/README.md)).
 - **Search** across services, in the Apple TV app's layout: an alphabetical keyboard, voice typing, live results split into *On Your Apps* and *Not on Your Apps*, and people with their best-known titles.
 - **Your apps, your way.** An Apps page with everything installed. Hold OK on any app to add it to Home, remove it or move it in place.
 - **The TV as a painting.** After a few minutes idle, Telly fills the screen with a work from The Met's open-access collection, slowly panning across it, with the time and weather shown for the first few seconds.
@@ -124,7 +124,7 @@ When you're done, `adb disconnect` and turn debugging off on the TV.
 
 ```
 app/                 the launcher (Java, no XML layouts, no dependencies)
-tools/clips/         a job for a Mac at home: saved YouTube clips → Watch Later feed
+tools/clips/         a job for a Mac at home: saved YouTube and Instagram clips → Watch Later feed
 tools/met/           builds the bundled set of paintings for the ambient screen
 design/telly/        Telly's character art, how it was made, and the scripts that cut it out
 design/reference/    measurements of the Apple TV app screens Telly borrows from
@@ -138,7 +138,7 @@ The TV app stays thin on purpose. Anything heavy (identifying clips, curating ar
 
 ## Privacy
 
-Everything Telly learns stays on the TV. It reads Watch Next, app usage and what other apps report is playing, all on the device, and sends none of it anywhere. Its network requests go to TMDB (titles and artwork), themoviedb.org (where a title streams), Open-Meteo (weather, sent only an approximate position rounded to about 10 km), YouTube (trailers), and your own Mac if you set up Watch Later from clips.
+Everything Telly learns stays on the TV. It reads Watch Next, app usage and what other apps report is playing, all on the device, and sends none of it anywhere. Its network requests go to TMDB (titles and artwork), themoviedb.org (where a title streams), Open-Meteo (weather, sent only an approximate position rounded to about 10 km), YouTube (trailers), Instagram (when you open a saved Reel), and your own Mac if you set up Watch Later from clips.
 
 ## Design
 

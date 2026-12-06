@@ -651,7 +651,8 @@ final class CinemaHome extends FrameLayout {
         boundKey = movie.key;
         title.setText(movie.title);
         showLogo(movie);
-        String note = movie.isClip() ? "From a clip you saved" : movie.badge(java.time.LocalDate.now());
+        String note = !movie.reel.isEmpty() ? "From a Reel you saved"
+                : movie.isClip() ? "From a clip you saved" : movie.badge(java.time.LocalDate.now());
         badge.setText(note);
         badge.setVisibility(note.isEmpty() ? GONE : VISIBLE);
         genres.setText(movie.kindAndGenres());
@@ -860,6 +861,13 @@ final class CinemaHome extends FrameLayout {
         List<Discovery.Pick> out = new ArrayList<>(saved);
         for (Discovery.Pick c : clips) if (indexOf(out, c.key) < 0) out.add(c);
         return out;
+    }
+
+    /** A title bookmarked on Home can also have a Reel in the imported feed. */
+    String savedReel(Discovery.Pick pick) {
+        if (!pick.reel.isEmpty()) return pick.reel;
+        int index = indexOf(clips, pick.key);
+        return index < 0 ? "" : clips.get(index).reel;
     }
 
     /** Takes a title off Watch Later: un-bookmarks it, or hides a clip title on this TV. */

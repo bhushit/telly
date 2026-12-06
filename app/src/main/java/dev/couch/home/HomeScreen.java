@@ -379,8 +379,11 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
                 openFeatured(p);
             }));
         if (fromRow && !p.trailer.isEmpty()) choices.add(new TvMenu.Item("Trailer", () -> openTrailer(p)));
-        if (p.isClip())
+        if (!p.clip.isEmpty())
             choices.add(new TvMenu.Item(p.clipLong ? "Your Saved Recap" : "Your Saved Clip", () -> openClip(p)));
+        String reel = cinema.savedReel(p);
+        if (!reel.isEmpty()) choices.add(new TvMenu.Item("Your Saved Reel", () ->
+                host.start(ReelActivity.intent(ctx, reel))));
         choices.add(new TvMenu.Item("Remove from Watch Later", () -> {
             cinema.removeFromWatchLater(p);
             toast.flash("Removed " + p.title + " from Watch Later");

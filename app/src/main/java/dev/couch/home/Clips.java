@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Titles from the household's saved YouTube clips, for Watch Later. A Mac at home (tools/clips) works out which
+ * Titles from the household's saved YouTube clips and Instagram Reels, for Watch Later. A Mac (tools/clips) checks which
  * movie each clip shows and serves the list on the home network; the TV pulls it, keeps the last good copy so
  * Watch Later works when the Mac is off, and remembers titles the viewer removed. The YouTube playlist itself is
  * never changed.
@@ -26,6 +26,7 @@ final class Clips {
     private Clips() {}
 
     private static final long STALE_MS = 30 * 60_000L;
+    private static final int CACHE_VERSION = 1;
 
     private static SharedPreferences prefs(Context ctx) {
         return ctx.getSharedPreferences("clips", Context.MODE_PRIVATE);
@@ -38,8 +39,9 @@ final class Clips {
 
     static boolean due(Context ctx) {
         if (BuildConfig.CLIPS_URL.isEmpty()) return false; // No feed configured (tools/clips).
-        long age = System.currentTimeMillis() - prefs(ctx).getLong("fetched", 0);
-        return age < 0 || age >= STALE_MS;
+        SharedPreferences cache = prefs(ctx);
+        long age = System.currentTimeMillis() - cache.getLong("fetched", 0);
+        return cache.getInt("version", 0) != CACHE_VERSION || age < 0 || age >= STALE_MS;
     }
 
     /** Fetches the list from the Mac. Keeps the previous copy if the Mac can't be reached. */
@@ -60,7 +62,8 @@ final class Clips {
             c.disconnect();
         }
         List<Discovery.Pick> picks = parse(body, hidden(ctx));
-        prefs(ctx).edit().putString("feed", body).putLong("fetched", System.currentTimeMillis()).apply();
+        prefs(ctx).edit().putString("feed", body).putLong("fetched", System.currentTimeMillis())
+                .putInt("version", CACHE_VERSION).apply();
         return picks;
     }
 
@@ -109,7 +112,7 @@ final class Clips {
                         "", "", "", false,
                         clip == null ? "" : clip.optString("id"),
                         clip != null && clip.optBoolean("long"),
-                        service == null && it.optBoolean("rent"));
+                        service == null && it.optBoolean("rent"), "", it.optString("instagram_reel"));
                 (service == null ? rent : on).add(p);
             }
         } catch (Exception e) {

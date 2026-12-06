@@ -1,0 +1,12 @@
+name = "telly-clips-inbox"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[[d1_databases]]
+binding = "INBOX"
+database_name = "telly-clips-inbox"
+
+[secrets]
+required = ["MUSE_UPLOAD_TOKEN", "TELLY_READ_TOKEN"]

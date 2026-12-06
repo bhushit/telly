@@ -1,0 +1,95 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Telly Watch Later",
+    "version": "1.0.0",
+    "description": "Submit films and series identified from saved Instagram posts for Telly's Watch Later."
+  },
+  "paths": {
+    "/imports": {
+      "post": {
+        "operationId": "submitSavedTitles",
+        "summary": "Submit films and series from Instagram saves",
+        "description": "Send up to 100 confidently identified titles per request. Resubmitting the same entries is safe. A 201 response means at least one entry was added. A 200 response means all entries were duplicates. Use the Telly-Muse/1.0 User-Agent when making requests from Muse.",
+        "security": [{ "UploadToken": [] }],
+        "parameters": [
+          {
+            "name": "User-Agent",
+            "in": "header",
+            "description": "Identifies requests from the Muse connector.",
+            "schema": { "type": "string", "default": "Telly-Muse/1.0" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["items"],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": { "$ref": "#/components/schemas/SavedTitle" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "$ref": "#/components/responses/ImportResult" },
+          "201": { "$ref": "#/components/responses/ImportResult" },
+          "400": { "description": "The JSON or an item is invalid. No entries were added." },
+          "401": { "description": "The upload token is missing or invalid." },
+          "413": { "description": "The request body exceeds 128 KiB. Split the batch into smaller requests." },
+          "415": { "description": "The request must use application/json." }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "UploadToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Use the upload token from your secure credentials store."
+      }
+    },
+    "schemas": {
+      "SavedTitle": {
+        "type": "object",
+        "required": ["title", "kind", "year", "source_url"],
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "kind": { "type": "string", "enum": ["movie", "tv"] },
+          "year": { "type": "integer", "minimum": 1870, "maximum": 2100, "description": "Original release year." },
+          "source_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Direct HTTPS permalink to an instagram.com post, Reel, or IGTV video."
+          }
+        }
+      }
+    },
+    "responses": {
+      "ImportResult": {
+        "description": "Counts of added entries and duplicates in the submission.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "required": ["added", "duplicates"],
+              "properties": {
+                "added": { "type": "integer", "minimum": 0 },
+                "duplicates": { "type": "integer", "minimum": 0 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

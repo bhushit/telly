@@ -33,10 +33,10 @@ final class Discovery {
         final String logo, rating, since, nextAir, lastAir;
         final boolean premiere;
         /**
-         * For titles from a saved YouTube clip (tools/clips): the clip's video ID, whether it is a long recap
-         * rather than a Short, and whether the title is only to rent or buy (then {@link #service} is null).
+         * For titles from saved clips (tools/clips): the YouTube video ID and Instagram Reel shortcode.
+         * A YouTube clip can be a long recap. A title can be rent or buy only (then {@link #service} is null).
          */
-        final String clip;
+        final String clip, reel;
         final boolean clipLong, rent;
         /** Portrait poster (TMDB w342), for Search. Empty when unknown. */
         final String poster;
@@ -113,8 +113,17 @@ final class Discovery {
                 boolean clipLong,
                 boolean rent,
                 String poster) {
+            this(key, title, genres, description, art, trailer, link, service, logo, rating, since, nextAir,
+                    lastAir, premiere, clip, clipLong, rent, poster, "");
+        }
+
+        Pick(String key, String title, String genres, String description, String art, String trailer,
+                String link, Service service, String logo, String rating, String since, String nextAir,
+                String lastAir, boolean premiere, String clip, boolean clipLong, boolean rent, String poster,
+                String reel) {
             this.poster = poster == null ? "" : poster;
             this.clip = clip;
+            this.reel = reel.matches("[A-Za-z0-9_-]{1,64}") ? reel : "";
             this.clipLong = clipLong;
             this.rent = rent;
             this.key = key;
@@ -134,7 +143,7 @@ final class Discovery {
         }
 
         boolean isClip() {
-            return !clip.isEmpty();
+            return !clip.isEmpty() || !reel.isEmpty();
         }
 
         boolean isShow() {
@@ -205,6 +214,7 @@ final class Discovery {
                     .put("lastAir", lastAir)
                     .put("premiere", premiere)
                     .put("clip", clip)
+                    .put("reel", reel)
                     .put("clipLong", clipLong)
                     .put("rent", rent)
                     .put("poster", poster);
@@ -229,7 +239,7 @@ final class Discovery {
                     j.optString("clip"),
                     j.optBoolean("clipLong"),
                     j.optBoolean("rent"),
-                    j.optString("poster"));
+                    j.optString("poster"), j.optString("reel"));
         }
 
     }

@@ -45,6 +45,7 @@
         android:theme="@style/Theme.Couch">
 
         <activity android:name=".TrailerActivity" android:theme="@style/Theme.Couch.Trailer" android:exported="false" />
+        <activity android:name=".ReelActivity" android:theme="@style/Theme.Couch.Trailer" android:exported="false" />
         <activity
             android:name=".HomeActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"

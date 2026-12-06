@@ -1,8 +1,10 @@
-# Telly clips: Watch Later from saved YouTube clips
+# Telly clips: Watch Later from saved YouTube and Instagram clips
 
 Movie and series recaps are easy to save on YouTube and hard to act on later: the clip rarely names the film, and the answer is often buried in the comments. This job reads a YouTube playlist of those saved clips, works out which movie or series each one shows, and publishes the list for Telly's **Watch Later** row, with where each title streams.
 
 It runs on a Mac at home and serves the list on the home network. The TV only downloads the finished list.
+
+Muse can also submit films and series from Instagram saves to an authenticated inbox. The same Mac job merges those titles into Watch Later.
 
 ## How it works
 
@@ -43,6 +45,31 @@ You need macOS with Homebrew Python 3, the Claude Code CLI signed in, and a TMDB
 
 `tools/clips/uninstall.sh` removes the agents. Add `--all` to remove the cached data as well.
 
+## Daily Instagram imports from Muse
+
+Deploy the Worker in `tools/clips/inbox/` to Cloudflare. Provision a D1 database named `telly-clips-inbox`, set its ID as `database_id` in the Wrangler configuration used for deployment, and apply the migrations with `npx wrangler@4 d1 migrations apply INBOX --remote`. Deploy with `npx wrangler@4 deploy --secrets-file <private-json-file>`. Supply two distinct random secrets of at least 32 characters named `MUSE_UPLOAD_TOKEN` and `TELLY_READ_TOKEN` in that private file.
+
+In `~/.config/telly/env` on the Mac, add `TELLY_INBOX_URL` with the Worker HTTPS URL ending in `/imports` and `TELLY_INBOX_READ_TOKEN` with the read credential. The scheduled refresh checks the inbox every six hours. An inbox-only setup can omit `TELLY_CLIPS_PLAYLIST`.
+
+In Muse, ask for a **Telly Watch Later** custom connector using the Worker's `/openapi.json` URL. The public OpenAPI spec documents the upload operation. Have Muse store the upload credential in its Secure Credentials Store. The connector sends `POST` requests to `/imports` with `Authorization: Bearer …`, `Content-Type: application/json`, and `User-Agent: Telly-Muse/1.0`. Each request can contain up to 100 entries in this format:
+
+```json
+{
+  "items": [
+    {
+      "title": "Dune",
+      "kind": "movie",
+      "year": 2021,
+      "source_url": "https://www.instagram.com/reel/EXAMPLE/"
+    }
+  ]
+}
+```
+
+Use `movie` or `tv` and the original release year. Use the direct Instagram post or Reel link. The endpoint reports how many entries it added and how many were duplicates. Once a real title imports successfully, ask Muse to check your saved posts daily, send confidently identified films and series, and report any submissions that fail or need approval. Resubmitting the same saves is safe. The Mac confirms the title and year against TMDB, includes a title only once across both sources, and lists unconfirmed guesses under `unresolved`.
+
 ## On the TV
 
 `Clips.java` pulls the feed at most every 30 minutes and keeps the last good copy, so Watch Later still works when the Mac is off. Plain HTTP is allowed only to `*.local` hosts (`res/xml/network_security_config.xml`). Removing a title on the TV hides it on that TV only.
+
+Hold OK on an imported title and choose **Your Saved Reel** to revisit the original Instagram post. The TV uses Instagram’s embedded player for public Reels and shows a phone QR code when the embed is unavailable.

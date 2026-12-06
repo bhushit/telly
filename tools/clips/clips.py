@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Telly clips: turns a YouTube playlist of saved movie-recap clips into a Watch Later feed for the TV.
+"""Telly clips: turns saved YouTube and Instagram clips into a Watch Later feed for the TV.
 
 Runs on a Mac at home on a schedule (see install.sh). Each run:
 
@@ -12,17 +12,20 @@ Runs on a Mac at home on a schedule (see install.sh). Each run:
 Only clips it can confirm reach the TV; anything uncertain is listed under "unresolved" for a person to look at.
 The playlist is only read, never changed.
 """
+import fcntl
 import json
 import os
+import re
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 # Settings come from the environment, or from ~/.config/telly/env (KEY=value lines): TMDB_READ_ACCESS_TOKEN, and
-# TELLY_CLIPS_PLAYLIST, the ID of the YouTube playlist of saved clips.
+# TELLY_CLIPS_PLAYLIST enables YouTube. TELLY_INBOX_URL and TELLY_INBOX_READ_TOKEN enable Muse imports.
 CONFIG = Path(os.environ.get("TELLY_CONFIG", Path.home() / ".config" / "telly" / "env"))
 
 
@@ -37,7 +40,7 @@ def setting(name):
 
 
 PLAYLIST = setting("TELLY_CLIPS_PLAYLIST")
-HOME = Path.home() / "Library" / "Application Support" / "telly-clips"
+HOME = Path(os.environ.get("TELLY_CLIPS_DATA", Path.home() / "Library" / "Application Support" / "telly-clips"))
 STATE = HOME / "state.json"
 FEED = HOME / "feed" / "clips.json"
 YTDLP = HOME / "venv" / "bin" / "yt-dlp"
@@ -208,7 +211,11 @@ def trailer_of(videos):
     return ""
 
 
-def find(answer, token):
+def title_key(title):
+    return "".join(c for c in title.casefold() if c.isalnum())
+
+
+def find(answer, token, exact_title=False):
     """TMDB id for an answer, or None. The year must agree within a year when one was given."""
     kind = "tv" if answer["kind"] == "tv" else "movie"
     q = urllib.parse.quote(answer["title"])
@@ -216,12 +223,22 @@ def find(answer, token):
     year = answer.get("year")
     tries = [f"search/{kind}?query={q}&{year_key}={year}&language=en-US"] if year else []
     tries.append(f"search/{kind}?query={q}&language=en-US")
+    name_field = "name" if kind == "tv" else "title"
     for path in tries:
+        matches = []
         for r in tmdb(path, token).get("results", [])[:5]:
             date = r.get("release_date") or r.get("first_air_date") or ""
             if year and date and abs(int(date[:4]) - year) > 1:
                 continue
-            return f"{kind}/{r['id']}"
+            key = f"{kind}/{r['id']}"
+            if not exact_title:
+                return key
+            names = (r.get(name_field) or "", r.get("original_" + name_field) or "")
+            if date and title_key(answer["title"]) in {title_key(name) for name in names}:
+                matches.append((abs(int(date[:4]) - year), key))
+        if matches:
+            matches.sort()
+            return matches[0][1] if len(matches) == 1 or matches[0][0] < matches[1][0] else None
     return None
 
 
@@ -259,14 +276,55 @@ def availability(key, token):
 
 # ------------------------------------------------------------------ run
 
-def main():
-    if not PLAYLIST:
-        raise SystemExit(f"No playlist: set TELLY_CLIPS_PLAYLIST in the environment or in {CONFIG}")
-    HOME.mkdir(parents=True, exist_ok=True)
-    FEED.parent.mkdir(parents=True, exist_ok=True)
-    state = json.loads(STATE.read_text()) if STATE.exists() else {"videos": {}}
+def write_json(path, data):
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
+        tmp = Path(output.name)
+        try:
+            json.dump(data, output, indent=1, ensure_ascii=False)
+            output.close()
+            tmp.replace(path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def poll_inbox(state, url, token):
+    endpoint = urllib.parse.urlsplit(url)
+    if (endpoint.scheme != "https" or not endpoint.hostname or endpoint.username is not None
+            or endpoint.path != "/imports" or endpoint.query or endpoint.fragment):
+        raise ValueError("TELLY_INBOX_URL must be an HTTPS /imports endpoint")
+    if not token:
+        raise ValueError("TELLY_INBOX_READ_TOKEN is missing")
+    inbox = state.setdefault("instagram", {})
+    cursor = state.get("inbox_cursor", 0)
+    added = 0
+    for _ in range(10):
+        request = urllib.request.Request(f"{url}?after={cursor}", headers={"User-Agent": "Telly-Clips/1.0"})
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+        with urllib.request.urlopen(request, timeout=20) as response:
+            if response.geturl() != request.full_url:
+                raise ValueError("Inbox redirected")
+            body = response.read(256 * 1024 + 1)
+            if len(body) > 256 * 1024:
+                raise ValueError("Inbox response is too large")
+            page = json.loads(body)["items"]
+        if not page:
+            break
+        for entry in page:
+            if type(entry["id"]) is not int or entry["id"] <= cursor:
+                raise ValueError("Inbox entries are out of order")
+            cursor = entry["id"]
+        # Save the cursor and its submissions together so a failed refresh can be retried safely.
+        for entry in page:
+            inbox[str(entry["id"])] = {"answer": {k: entry[k] for k in ("kind", "title", "year")},
+                                       "source_url": entry["source_url"]}
+        state["inbox_cursor"] = cursor
+        write_json(STATE, state)
+        added += len(page)
+    log(f"Instagram inbox: {added} new submissions")
+
+
+def refresh_playlist(state, now):
     videos = state["videos"]
-    token = tmdb_token()
 
     playlist = read_playlist()
     log(f"playlist has {len(playlist)} available clips")
@@ -291,7 +349,7 @@ def main():
             if "unavailable" in str(e).lower() or "terminated" in str(e).lower():
                 v["gone"] = True
         time.sleep(1)
-        STATE.write_text(json.dumps(state, indent=1))
+        write_json(STATE, state)
 
     pending = [(vid, videos[vid]["clues"]) for _, vid in playlist
                if "clues" in videos[vid] and "answer" not in videos[vid]]
@@ -305,8 +363,40 @@ def main():
         for vid, _ in batch:
             if vid in answers:
                 videos[vid]["answer"] = answers[vid]
-        STATE.write_text(json.dumps(state, indent=1))
+        write_json(STATE, state)
         log(f"identified {len(answers)} of {len(batch)}")
+    return playlist
+
+
+def feed_item(video, token, now, exact_title=False):
+    if "tmdb" not in video:
+        video["tmdb"] = find(video["answer"], token, exact_title=exact_title)
+    if not video["tmdb"]:
+        return None
+    if now - video.get("details", {}).get("fetched", 0) > DETAILS_MAX_AGE:
+        video["details"] = details(video["tmdb"], token)
+    service, rent = availability(video["tmdb"], token)
+    item = {k: v for k, v in video["details"].items() if k != "fetched"}
+    return {**item, "service": service, "rent": rent}
+
+
+def refresh(state, inbox_url):
+    now = time.time()
+    token = tmdb_token()
+    videos = state["videos"]
+    if inbox_url:
+        try:
+            poll_inbox(state, inbox_url, setting("TELLY_INBOX_READ_TOKEN"))
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            log("Instagram inbox refresh failed:", type(e).__name__)
+
+    playlist = []
+    if PLAYLIST:
+        try:
+            playlist = refresh_playlist(state, now)
+        except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as e:
+            log("YouTube refresh failed:", type(e).__name__)
+            playlist = [(v["position"], vid) for vid, v in videos.items() if v.get("inPlaylist")]
 
     items, unresolved, gone = [], [], []
     for position, vid in playlist:
@@ -323,40 +413,60 @@ def main():
                                "guess": a["title"] if a else ""})
             continue
         try:
-            if "tmdb" not in v:
-                v["tmdb"] = find(a, token)
-            if not v["tmdb"]:
-                unresolved.append({"clip": clip, "reason": "not found in TMDB", "guess": a["title"]})
-                continue
-            if now - v.get("details", {}).get("fetched", 0) > DETAILS_MAX_AGE:
-                v["details"] = details(v["tmdb"], token)
-            service, rent = availability(v["tmdb"], token)
+            item = feed_item(v, token, now)
         except Exception as e:
             log("tmdb failed", vid, e)
             continue
-        d = v["details"]
-        items.append({**{k: d[k] for k in ("key", "title", "year", "genres", "description", "art", "logo",
-                                           "rating", "trailer", "homepage")},
-                      "service": service, "rent": rent, "clip": clip, "confidence": a["confidence"],
-                      "position": position})
-    STATE.write_text(json.dumps(state, indent=1))
-
-    # Newest saves first: new clips are added at the end of a playlist.
-    items.sort(key=lambda it: -it["position"])
-    seen, unique = set(), []
-    for it in items:
-        if it["key"] in seen:
+        if not item:
+            unresolved.append({"clip": clip, "reason": "not found in TMDB", "guess": a["title"]})
             continue
-        seen.add(it["key"])
-        unique.append(it)
+        items.append({**item, "clip": clip, "confidence": a["confidence"], "position": position})
+
+    # Keep the YouTube clip action when both sources identify the same title.
+    items.sort(key=lambda it: -it["position"])
+    youtube = {}
+    for item in items:
+        youtube.setdefault(item["key"], item)
+    instagram = {}
+    for entry_id, entry in reversed(state.get("instagram", {}).items()):
+        try:
+            item = feed_item(entry, token, now, exact_title=True)
+        except Exception as e:
+            log("Instagram TMDB lookup failed", entry_id, type(e).__name__)
+            continue
+        if not item:
+            unresolved.append({"reason": "no unambiguous Instagram match in TMDB", "guess": entry["answer"]["title"]})
+            continue
+        source = urllib.parse.urlsplit(entry.get("source_url", ""))
+        reel = re.fullmatch(r"/reel/([A-Za-z0-9_-]{1,64})/", source.path)
+        if source.scheme == "https" and source.netloc == "www.instagram.com" and reel:
+            item = {**youtube.get(item["key"], item), "instagram_reel": reel[1]}
+        else:
+            item = youtube.get(item["key"], item)
+        first = instagram.setdefault(item["key"], item)
+        if "instagram_reel" in item and "instagram_reel" not in first:
+            first["instagram_reel"] = item["instagram_reel"]
+
+    write_json(STATE, state)
+    unique = list(instagram.values()) + [it for it in youtube.values() if it["key"] not in instagram]
     feed = {"updated": int(now), "playlist": PLAYLIST, "items": unique, "unresolved": unresolved,
             "unavailable": gone}
-    tmp = FEED.with_suffix(".tmp")
-    tmp.write_text(json.dumps(feed, indent=1, ensure_ascii=False))
-    tmp.replace(FEED)
+    write_json(FEED, feed)
     on = sum(1 for it in unique if it["service"])
     log(f"feed: {len(unique)} titles ({on} on our services, {len(unique) - on} to rent or elsewhere), "
         f"{len(unresolved)} unresolved, {len(gone)} unavailable on YouTube")
+
+
+def main():
+    inbox_url = setting("TELLY_INBOX_URL")
+    if not PLAYLIST and not inbox_url:
+        raise SystemExit(f"Set TELLY_CLIPS_PLAYLIST or TELLY_INBOX_URL in the environment or in {CONFIG}")
+    HOME.mkdir(parents=True, exist_ok=True)
+    FEED.parent.mkdir(parents=True, exist_ok=True)
+    with (HOME / "refresh.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        state = json.loads(STATE.read_text()) if STATE.exists() else {"videos": {}}
+        refresh(state, inbox_url)
 
 
 if __name__ == "__main__":

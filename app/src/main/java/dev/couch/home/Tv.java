@@ -43,6 +43,9 @@ final class Tv {
     static final int KEY = 30, KEY_GAP = 4;
     /** Poster width in Search (2:3, so 168 tall), and a person's round photo. */
     static final int POSTER = 112, AVATAR = 88;
+    /** Space for Instagram's player chrome, and the size of a phone handoff code. */
+    static final int REEL_CHROME = 80, REEL_QR = 144;
+    static final int PLAYER_BACKGROUND = 0xFF000000;
 
     /** Face width when {@code count} faces exactly span the column between the insets. */
     static int faceWidth(int screenWidthDp, int count) {
