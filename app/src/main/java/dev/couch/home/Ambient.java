@@ -237,38 +237,40 @@ final class Ambient extends FrameLayout {
     /**
      * Fills the screen with the painting and pans across the part that does not fit, from one end to the other
      * over its whole stay. Alternate works pan in opposite directions.
+     *
+     * <p>The pan moves in whole pixels. It is slow (a few pixels a second), so a smooth pan would spend most frames
+     * between pixels, where the painting is drawn blended across two and softens; the whole picture would pulse
+     * between sharp and soft several times a second and read as flicker. Whole pixels keep every frame equally sharp,
+     * and the matrix changes only when the painting moves.
      */
     private void startPan(ImageView view, Bitmap bmp) {
         if (pan != null) pan.cancel();
         float vw = getWidth() > 0 ? getWidth() : getResources().getDisplayMetrics().widthPixels;
         float vh = getHeight() > 0 ? getHeight() : getResources().getDisplayMetrics().heightPixels;
         float s = Math.max(vw / bmp.getWidth(), vh / bmp.getHeight());
-        float dx = bmp.getWidth() * s - vw, dy = bmp.getHeight() * s - vh;
+        int dx = Math.round(bmp.getWidth() * s - vw), dy = Math.round(bmp.getHeight() * s - vh);
         boolean forward = (shown++ % 2) == 0;
         boolean across = dx > dy;
-        // A painting that already fits gets a slow push-in instead.
-        float zoom = dx < 24 && dy < 24 ? .04f : 0f;
+        int travel = across ? dx : dy, fixed = across ? dy / 2 : dx / 2;
         Matrix m = new Matrix();
+        int[] at = {-1};
         ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
         a.setDuration(DWELL_MS + FADE_MS);
         a.setInterpolator(new LinearInterpolator());
         a.addUpdateListener(an -> {
             float t = (float) an.getAnimatedValue();
-            float p = forward ? t : 1f - t;
-            float z = 1f + zoom * t;
-            float ox = bmp.getWidth() * s * z - vw, oy = bmp.getHeight() * s * z - vh;
-            m.reset();
-            m.setScale(s * z, s * z);
-            m.postTranslate(-ox * (across ? p : .5f), -oy * (across ? .5f : p));
+            int o = Math.round(travel * (forward ? t : 1f - t));
+            if (o == at[0]) return;
+            at[0] = o;
+            m.setScale(s, s);
+            m.postTranslate(-(across ? o : fixed), -(across ? fixed : o));
             view.setImageMatrix(m);
         });
-        if (ValueAnimator.areAnimatorsEnabled()) {
-            a.start();
-        } else {
-            m.setScale(s, s);
-            m.postTranslate(-dx / 2, -dy / 2);
-            view.setImageMatrix(m);
-        }
+        m.setScale(s, s);
+        m.postTranslate(-(across ? (forward ? 0 : travel) : fixed), -(across ? fixed : (forward ? 0 : travel)));
+        view.setImageMatrix(m);
+        // A painting that already fits the screen hangs still.
+        if (travel > 0 && ValueAnimator.areAnimatorsEnabled()) a.start();
         pan = a;
     }
 
