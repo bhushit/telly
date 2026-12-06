@@ -1,6 +1,5 @@
 package dev.couch.home;
 
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
@@ -13,7 +12,6 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -33,8 +31,8 @@ import java.util.concurrent.Executors;
 
 /**
  * The ambient screen shown when nobody is using the TV: the whole screen becomes a painting from The Met. Each
- * work fills the screen and pans slowly across the part that does not fit, so its whole canvas is seen while it
- * hangs. Its label and the time show for the first seconds, then fade so only the painting remains.
+ * work fills the screen and hangs still. Its label and the time show for the first seconds, then fade so only the
+ * painting remains.
  *
  * <p>Works are a hand-picked list of landscape-shaped paintings and prints bundled in assets/met (public domain,
  * CC0), so it runs offline and never waits on a network.
@@ -58,11 +56,10 @@ final class Ambient extends FrameLayout {
     private final SharedPreferences prefs;
     /** The painting on show, and the one the next work is prepared on. */
     private ImageView front, back;
-    private ValueAnimator pan;
     private final View shade, night;
     private final LinearLayout info;
     private final TextView title, byline, clock, day;
-    private int position, generation, shown;
+    private int position, generation;
     private boolean running;
     private final Runnable advance = this::advance;
     private final Runnable hideInfo = () -> fadeInfo(false);
@@ -177,7 +174,6 @@ final class Ambient extends FrameLayout {
         generation++;
         main.removeCallbacks(advance);
         main.removeCallbacks(hideInfo);
-        if (pan != null) pan.cancel();
         front.animate().cancel();
         back.animate().cancel();
         front.setImageDrawable(null);
@@ -218,7 +214,7 @@ final class Ambient extends FrameLayout {
         bringChildToFront(shade);
         bringChildToFront(info);
         bringChildToFront(night);
-        startPan(incoming, bmp);
+        hang(incoming, bmp);
         incoming.setAlpha(0f);
         incoming.animate().alpha(1f).setDuration(FADE_MS).withEndAction(() -> {
             outgoing.setAlpha(0f);
@@ -235,43 +231,18 @@ final class Ambient extends FrameLayout {
     }
 
     /**
-     * Fills the screen with the painting and pans across the part that does not fit, from one end to the other
-     * over its whole stay. Alternate works pan in opposite directions.
-     *
-     * <p>The pan moves in whole pixels. It is slow (a few pixels a second), so a smooth pan would spend most frames
-     * between pixels, where the painting is drawn blended across two and softens; the whole picture would pulse
-     * between sharp and soft several times a second and read as flicker. Whole pixels keep every frame equally sharp,
-     * and the matrix changes only when the painting moves.
+     * Fills the screen with the painting, centred, and holds it still. A slow pan was tried: drawn between pixels it
+     * made the whole picture shimmer, and moved in whole pixels it stepped visibly, since the TV draws at 1080p and
+     * scales to 4K. A painting on a wall doesn't move.
      */
-    private void startPan(ImageView view, Bitmap bmp) {
-        if (pan != null) pan.cancel();
+    private void hang(ImageView view, Bitmap bmp) {
         float vw = getWidth() > 0 ? getWidth() : getResources().getDisplayMetrics().widthPixels;
         float vh = getHeight() > 0 ? getHeight() : getResources().getDisplayMetrics().heightPixels;
         float s = Math.max(vw / bmp.getWidth(), vh / bmp.getHeight());
-        int dx = Math.round(bmp.getWidth() * s - vw), dy = Math.round(bmp.getHeight() * s - vh);
-        boolean forward = (shown++ % 2) == 0;
-        boolean across = dx > dy;
-        int travel = across ? dx : dy, fixed = across ? dy / 2 : dx / 2;
         Matrix m = new Matrix();
-        int[] at = {-1};
-        ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        a.setDuration(DWELL_MS + FADE_MS);
-        a.setInterpolator(new LinearInterpolator());
-        a.addUpdateListener(an -> {
-            float t = (float) an.getAnimatedValue();
-            int o = Math.round(travel * (forward ? t : 1f - t));
-            if (o == at[0]) return;
-            at[0] = o;
-            m.setScale(s, s);
-            m.postTranslate(-(across ? o : fixed), -(across ? fixed : o));
-            view.setImageMatrix(m);
-        });
         m.setScale(s, s);
-        m.postTranslate(-(across ? (forward ? 0 : travel) : fixed), -(across ? fixed : (forward ? 0 : travel)));
+        m.postTranslate(Math.round((vw - bmp.getWidth() * s) / 2), Math.round((vh - bmp.getHeight() * s) / 2));
         view.setImageMatrix(m);
-        // A painting that already fits the screen hangs still.
-        if (travel > 0 && ValueAnimator.areAnimatorsEnabled()) a.start();
-        pan = a;
     }
 
     private void fadeInfo(boolean in) {

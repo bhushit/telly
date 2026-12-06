@@ -1,6 +1,6 @@
 # The Met ambient list
 
-`app/src/main/assets/met/` holds the paintings the ambient screen shows: 64 landscape-shaped works hand-picked from The Met's Open Access collection (public domain, CC0). Each is trimmed of frame edges and print margins, scaled to cover a 1920 × 1080 screen (the ambient screen pans across the rest) and saved as WebP. `met.json` gives title, artist and date.
+`app/src/main/assets/met/` holds the paintings the ambient screen shows: 64 landscape-shaped works hand-picked from The Met's Open Access collection (public domain, CC0). Each is trimmed of frame edges and print margins, scaled to cover a 1920 × 1080 screen (the ambient screen shows the centre) and saved as WebP. `met.json` gives title, artist and date.
 
 ## Adding or removing works
 
