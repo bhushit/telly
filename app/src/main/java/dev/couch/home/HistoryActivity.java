@@ -692,8 +692,16 @@ public final class HistoryActivity extends Activity {
         });
         row.setOnClickListener(v -> {
             List<TvMenu.Item> choices = new ArrayList<>();
+            // Rate the show or film, not the one viewing; YouTube and app time have nothing to rate.
+            if (WatchShelf.SHOW.equals(c.kind) || WatchShelf.FILM.equals(c.kind))
+                choices.addAll(Taste.items(this, c.title, null, null, "watch_history", said -> {
+                    if (said != null) toast.flash(said);
+                }));
             choices.add(new TvMenu.Item("Remove from Watch History", () -> remove(e, c, row, items)));
-            menu.show(row, WatchShelf.entryName(e), choices, null);
+            // The show's name too: Like rates the show, Remove takes off this one viewing.
+            String one = WatchShelf.entryName(e);
+            menu.show(row, WatchShelf.SHOW.equals(c.kind) && !one.equals(c.title) ? c.title + " · " + one : one,
+                    choices, null);
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(2);

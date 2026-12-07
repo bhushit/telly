@@ -295,6 +295,11 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
     }
 
     /** Couch's own tiles on the Apps page. */
+    /** Pick Tonight opened on one Watch Later title: its trailer first, the rest of Watch Later after it. */
+    void openPicker(Discovery.Pick p) {
+        host.start(PickerActivity.startingWith(ctx, p.key));
+    }
+
     void openCouch(String key) {
         switch (key) {
             case AppsPage.SETTINGS:
@@ -394,6 +399,9 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         String reel = cinema.savedReel(p);
         if (!reel.isEmpty()) choices.add(new TvMenu.Item("Your Saved Reel", () ->
                 host.start(ReelActivity.intent(ctx, reel))));
+        choices.addAll(Taste.items(ctx, p.title, p.key, p, "home", said -> {
+            if (said != null) toast.flash(said);
+        }));
         choices.add(new TvMenu.Item("Remove from Watch Later", () -> {
             cinema.removeFromWatchLater(p);
             toast.flash("Removed " + p.title + " from Watch Later");
@@ -408,6 +416,10 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         List<TvMenu.Item> choices = new ArrayList<>();
         choices.add(new TvMenu.Item((item.type == WatchItem.TYPE_CONTINUE ? "Resume in " : "Play in ") + app,
                 () -> launchWatchItem(item)));
+        if (item.title != null && !item.title.isEmpty())
+            choices.addAll(Taste.items(ctx, item.title, null, null, "continue_watching", said -> {
+                if (said != null) toast.flash(said);
+            }));
         choices.add(new TvMenu.Item("Remove from Continue Watching", () -> {
             int at = items.indexOf(item);
             HiddenWatch.hide(ctx, item);

@@ -1019,7 +1019,11 @@ final class CinemaHome extends FrameLayout {
                         item.service == null ? null : item.service.pkg,
                         item.art,
                         0,
-                        () -> showInHero(item));
+                        // Its trailer in Pick Tonight, with the rest of Watch Later up next; no trailer, the hero.
+                        () -> {
+                            if (item.trailer.isEmpty()) showInHero(item);
+                            else owner.openPicker(item);
+                        });
                 card.setOnLongClickListener(v -> {
                     v.setPressed(false);
                     owner.showPickMenu(v, item, true);

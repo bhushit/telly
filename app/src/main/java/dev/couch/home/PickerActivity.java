@@ -114,6 +114,8 @@ public final class PickerActivity extends Activity {
     private ImageView sourceIcon, kindIcon;
     private boolean shuffled;
     private Source source = Source.EVERYTHING;
+    /** A Watch Later title to play first (opened from its card on Home), until the first fill places it. */
+    private String startKey;
     private Kind kind = Kind.BOTH;
     /** Popular titles on our services (Discovery.pool), behind New & Popular and Everything. */
     private List<Discovery.Pick> pool = new ArrayList<>();
@@ -135,6 +137,8 @@ public final class PickerActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        startKey = getIntent().getStringExtra(EXTRA_START);
+        if (startKey != null) source = Source.LATER;
         saved = new ArrayList<>(Discovery.stored(this, "saved"));
         shuffled = prefs().getBoolean("shuffle", true);
         unwanted = new java.util.HashSet<>(prefs().getStringSet("not_interested", java.util.Collections.emptySet()));
@@ -177,6 +181,13 @@ public final class PickerActivity extends Activity {
 
     private android.content.SharedPreferences prefs() {
         return getSharedPreferences("picker", MODE_PRIVATE);
+    }
+
+    private static final String EXTRA_START = "start";
+
+    /** Pick Tonight showing Watch Later, starting with this title's trailer. */
+    static Intent startingWith(android.content.Context ctx, String key) {
+        return new Intent(ctx, PickerActivity.class).putExtra(EXTRA_START, key);
     }
 
     /** Titles marked Not Interested or Already Watched, for Settings. */
@@ -431,6 +442,9 @@ public final class PickerActivity extends Activity {
         Discovery.Pick p = current();
         if (p == null) return;
         List<TvMenu.Item> items = new ArrayList<>();
+        items.addAll(Taste.items(this, p.title, p.key, p, "pick_tonight", said -> {
+            if (said != null) toast.flash(said);
+        }));
         items.add(new TvMenu.Item("More Like This", () -> moreLike(p)));
         items.add(new TvMenu.Item("Already Watched", () -> alreadyWatched(p)));
         items.add(new TvMenu.Item("Not Interested", () -> notInterested(p)));
@@ -808,6 +822,16 @@ public final class PickerActivity extends Activity {
             if (kind == Kind.SHOWS && !p.isShow()) continue;
             if (!genreMatches(p)) continue;
             queue.add(p);
+        }
+        // Opened from a card on Home: that title first, even if we've started it (we asked for it by name).
+        if (startKey != null) {
+            Discovery.Pick first = all.get(startKey);
+            if (first != null && !first.trailer.isEmpty()) {
+                int there = indexOf(queue, startKey);
+                if (there >= 0) queue.remove(there);
+                queue.add(0, first);
+            }
+            startKey = null;
         }
         Log.i(TAG, source.label + " · " + kind.label + " · " + picked + ": " + queue.size() + " trailers");
         failures = 0;
