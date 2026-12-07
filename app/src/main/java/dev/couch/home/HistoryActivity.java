@@ -607,6 +607,8 @@ public final class HistoryActivity extends Activity {
         List<JSONObject> all;
         View likeRow, backPage;
         LinearLayout facesRow;
+        /** The face that last had focus, for coming back up to the cast. */
+        View lastFace;
         ImageView poster, mark;
         TextView title, meta, where, next, story;
         LinearLayout buttons, items, viewingsList, faces, seasonsList;
@@ -986,7 +988,8 @@ public final class HistoryActivity extends Activity {
         int to = at + (downward ? 1 : -1);
         if (at < 0 || to < 0 || to >= lines.size()) return;
         View target = lines.get(to);
-        if (target.isFocusable()) target.requestFocus();
+        if (target == q.facesRow && q.lastFace != null && q.lastFace.getParent() == q.facesRow) q.lastFace.requestFocus();
+        else if (target.isFocusable()) target.requestFocus();
         else if (target instanceof LinearLayout && !visible((LinearLayout) target).isEmpty())
             visible((LinearLayout) target).get(0).requestFocus();
     }
@@ -1322,7 +1325,10 @@ public final class HistoryActivity extends Activity {
                 name.setTextColor(Tv.blend(Tv.Type.DETAIL.color, 0xFFFFFFFF, f));
             };
             paint.apply(0f);
-            face.setOnFocusChangeListener((v, has) -> Tv.focus(face, has, paint));
+            face.setOnFocusChangeListener((v, has) -> {
+                Tv.focus(face, has, paint);
+                if (has) q.lastFace = face;
+            });
             int id = Integer.parseInt(who[0]);
             face.setOnClickListener(v -> startActivity(HomeActivity.person(this, id, who[1], who[2])
                     .putExtra("back_card", q.c.key).putExtra("back_year", yearOf(q.c)).putExtra("back_month", monthOf(q.c))));
@@ -1418,7 +1424,8 @@ public final class HistoryActivity extends Activity {
             // Every earlier season watched (often marked): say so instead of the count of viewings.
             boolean before = season > 1;
             for (int s = 1; s < season && before; s++) before = allWatched(q, s);
-            line = "Season " + season + " · " + done + " of " + states.length
+            int out = TitleFacts.outSoFar(q.known == null ? null : q.known.facts, season, states.length);
+            line = "Season " + season + " · " + done + " of " + out
                     + (before ? " · seasons 1–" + (season - 1) + " watched" : " watched · " + views);
         } else if (q.film && latest != null) {
             long to = latest.optLong("to_ms", -1), length = latest.optLong("duration_ms", -1);
@@ -1623,11 +1630,22 @@ public final class HistoryActivity extends Activity {
 
     /** One viewing: what it was on one line, when, how long and how far on the next. OK offers to remove it. */
     private View viewing(JSONObject e, WatchShelf.Card c, LinearLayout items, View anchor) {
-        SheetRow r = sheetRow(WatchShelf.entryName(e), WatchShelf.entryDetail(e, tz), items);
+        String name = WatchShelf.entryName(e), detail = WatchShelf.entryDetail(e, tz);
+        // An app's unnamed viewing would be called after the app, like the card: let the day and time name it.
+        if (WatchShelf.APP.equals(c.kind)) {
+            String[] parts = detail.split(" · ");
+            if (parts.length >= 2) {
+                name = parts[0] + " · " + parts[1];
+                List<String> rest = new ArrayList<>(java.util.Arrays.asList(parts).subList(2, parts.length));
+                rest.remove(e.optString("app", ""));
+                detail = TextUtils.join(" · ", rest);
+            }
+        }
+        SheetRow r = sheetRow(name, detail, items);
         r.view.setOnClickListener(v -> {
             List<TvMenu.Item> choices = new ArrayList<>();
             choices.add(new TvMenu.Item("Remove from Watch History", () -> remove(e, c, r.view, items)));
-            menu.show(r.view, WatchShelf.entryName(e), choices, null);
+            menu.show(r.view, r.name.getText().toString(), choices, null);
         });
         return r.view;
     }
