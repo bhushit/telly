@@ -616,7 +616,7 @@ public final class HistoryActivity extends Activity {
         TextView rateWords;
         ImageView rateUp, rateDown;
         TextView primaryLabel;
-        View trailer;
+
         ScrollView front, back;
     }
 
@@ -730,20 +730,21 @@ public final class HistoryActivity extends Activity {
         View primary = pill(first, R.drawable.ic_play, primaryWords(q, null), () -> watch(q));
         q.primaryLabel = (TextView) primary.getTag();
         if (art) {
+            // Then rating, the next most likely thing to do with something we've watched.
             LinearLayout second = new LinearLayout(this);
             second.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams sa = new LinearLayout.LayoutParams(-1, dp(Tv.BUTTON));
             sa.topMargin = dp(8);
             q.buttons.addView(second, sa);
-            q.trailer = pill(second, R.drawable.ic_trailer, null, () -> {
-                if (q.known != null && q.known.pick != null && !q.known.pick.trailer.isEmpty())
-                    startActivity(new android.content.Intent(this, TrailerActivity.class).putExtra("video", q.known.pick.trailer));
-            });
-            q.trailer.setVisibility(View.GONE);
-            pill(second, R.drawable.ic_pick, "More Like This", () -> {
-                if (q.known != null && q.known.pick != null) startActivity(PickerActivity.like(this, q.known.pick.key));
-                else toast.flash(q.asked ? "Couldn't find " + c.title + " to match" : "Still looking it up…");
-            });
+            q.rateUp = thumb(q, second, Taste.LIKE);
+            q.rateDown = thumb(q, second, Taste.DISLIKE);
+            q.rateWords = Tv.text(this, Tv.Type.DETAIL);
+            q.rateWords.setSingleLine(true);
+            q.rateWords.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams rw = new LinearLayout.LayoutParams(0, -2, 1f);
+            rw.leftMargin = dp(8);
+            second.addView(q.rateWords, rw);
+            paintRating(q);
         }
 
         q.next = line(body, Tv.Type.ROW, 14);
@@ -767,7 +768,16 @@ public final class HistoryActivity extends Activity {
         body.addView(q.items, ia);
         q.progress = progressRow(q, anchor);
         q.items.addView(q.progress.view);
-        if (art) q.items.addView(ratingRow(q));
+        // More Like This is a deliberate step, so it's a row down here rather than a button up top.
+        if (art) {
+            SheetRow like = sheetRow("More Like This", "Similar trailers in Pick Tonight", q.items);
+            chevron(like);
+            like.view.setOnClickListener(v -> {
+                if (q.known != null && q.known.pick != null) startActivity(PickerActivity.like(this, q.known.pick.key));
+                else toast.flash(q.asked ? "Couldn't find " + c.title + " to match" : "Still looking it up…");
+            });
+            q.items.addView(like.view);
+        }
         wireButtons(q);
 
         // The viewings, one level down.
@@ -1036,7 +1046,6 @@ public final class HistoryActivity extends Activity {
             } else if (p.rent) {
                 q.where.setText("Rent or buy");
             }
-            if (!p.trailer.isEmpty() && q.trailer != null) q.trailer.setVisibility(View.VISIBLE);
             if (!p.description.isEmpty()) {
                 q.story.setText(p.description);
                 q.story.setVisibility(View.VISIBLE);
@@ -1139,13 +1148,7 @@ public final class HistoryActivity extends Activity {
     /** Progress: how far we are (a show's latest season as episode dots), and the way into the viewings. */
     private SheetRow progressRow(Quick q, View anchor) {
         SheetRow r = sheetRow("Progress", "", q.items);
-        ImageView chevron = new ImageView(this);
-        chevron.setImageResource(R.drawable.ic_chevron_down);
-        chevron.setRotation(-90);
-        LinearLayout top = (LinearLayout) r.view.getChildAt(0);
-        top.getChildAt(0).setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
-        top.addView(chevron, new LinearLayout.LayoutParams(dp(14), dp(14)));
-        r.badge = chevron;
+        chevron(r);
         if (q.show) {
             r.dots = new EpisodeDots(this);
             LinearLayout.LayoutParams da = new LinearLayout.LayoutParams(-1, -2);
@@ -1156,6 +1159,17 @@ public final class HistoryActivity extends Activity {
         q.progress = r;
         updateProgress(q);
         return r;
+    }
+
+    /** A chevron at the end of a row's name: the row opens something. */
+    private void chevron(SheetRow r) {
+        ImageView chevron = new ImageView(this);
+        chevron.setImageResource(R.drawable.ic_chevron_down);
+        chevron.setRotation(-90);
+        LinearLayout top = (LinearLayout) r.view.getChildAt(0);
+        top.getChildAt(0).setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
+        top.addView(chevron, new LinearLayout.LayoutParams(dp(14), dp(14)));
+        r.badge = chevron;
     }
 
     /** "Season 23 · 1 of 7 watched · 3 viewings", a film's "Watched 62%", or just the viewings. */
@@ -1189,25 +1203,6 @@ public final class HistoryActivity extends Activity {
         return q.show && !q.watched.isEmpty() ? q.watched.lastKey() : -1;
     }
 
-    /** Rating, in plain sight: the words, then 👍 and 👎. Choosing the filled one clears it. */
-    private View ratingRow(Quick q) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(10), dp(6), dp(4), dp(6));
-        q.rateWords = Tv.text(this, Tv.Type.ROW);
-        q.rateWords.setSingleLine(true);
-        q.rateWords.setEllipsize(TextUtils.TruncateAt.END);
-        row.addView(q.rateWords, new LinearLayout.LayoutParams(0, -2, 1f));
-        q.rateUp = thumb(q, row, Taste.LIKE);
-        q.rateDown = thumb(q, row, Taste.DISLIKE);
-        paintRating(q);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(2);
-        row.setLayoutParams(lp);
-        return row;
-    }
-
     private ImageView thumb(Quick q, LinearLayout row, int mark) {
         ImageView t = new ImageView(this);
         int pad = dp(8);
@@ -1217,9 +1212,11 @@ public final class HistoryActivity extends Activity {
         t.setContentDescription(mark == Taste.LIKE ? "Like" : "Dislike");
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
+        bg.setStroke(Math.max(1, dp(.75f)), Tv.GLASS_EDGE);
         t.setBackground(bg);
         Tv.FocusPaint paint = f -> {
-            bg.setColor(Tv.blend(0x00FFFFFF, Tv.FOCUS_FILL, f));
+            bg.setColor(Tv.blend(Tv.GLASS, Tv.FOCUS_FILL, f));
+            bg.setStroke(Math.max(1, dp(.75f)), Tv.blend(Tv.GLASS_EDGE, Tv.FOCUS_FILL, f));
             t.setColorFilter(Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f));
         };
         paint.apply(0f);
@@ -1231,8 +1228,8 @@ public final class HistoryActivity extends Activity {
             paintRating(q);
         });
         alongRow(t, row);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(34), dp(34));
-        tp.leftMargin = dp(4);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(Tv.BUTTON), dp(Tv.BUTTON));
+        tp.rightMargin = dp(6);
         row.addView(t, tp);
         return t;
     }
@@ -1243,6 +1240,7 @@ public final class HistoryActivity extends Activity {
         String what = season >= 0 ? "season " + season : "it";
         q.rateWords.setText(mark == Taste.LIKE ? "Liked " + what : mark == Taste.DISLIKE ? "Didn't like " + what
                 : "Rate " + what);
+        q.rateWords.setTextColor(mark == Taste.NONE ? Tv.Type.DETAIL.color : 0xFFFFFFFF);
         q.rateUp.setImageResource(mark == Taste.LIKE ? R.drawable.ic_thumb_up_filled : R.drawable.ic_thumb_up);
         q.rateDown.setImageResource(mark == Taste.DISLIKE ? R.drawable.ic_thumb_down_filled : R.drawable.ic_thumb_down);
     }
