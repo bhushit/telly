@@ -29,7 +29,7 @@ Watching is only part of what a screen this size can do. Telly is meant to grow 
 
 ## What it does
 
-- **A hero of this week's picks.** Trending movies and series from [TMDB](https://www.themoviedb.org), filtered to the streaming services you actually have, with title logos, ratings and timely badges like "New Episode Friday". **Watch** opens the title in its app; **Trailer** plays the official trailer; **Save** adds it to Watch Later.
+- **A hero of this week's picks.** Trending movies and series from [TMDB](https://www.themoviedb.org), filtered to the streaming services you actually have, with title logos, ratings and timely badges like "New Episode Friday". **Watch** opens the title in its app. **Trailer** plays it in Pick Tonight with New & Popular up next. **Save** adds the title to Watch Later.
 - **Continue Watching** from the apps that publish it (Android's Watch Next), most recently watched first. Hold OK on a card to resume it or remove it from Home.
 - **Watch Later** for titles you've saved, plus films and series identified from YouTube clips or sent by Muse from your Instagram saves. A Mac at home checks the titles and where they stream ([`tools/clips`](tools/clips/README.md)).
 - **Search** across services, in the Apple TV app's layout: an alphabetical keyboard, voice typing, live results split into *On Your Apps* and *Not on Your Apps*, and people with their best-known titles.

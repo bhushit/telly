@@ -116,6 +116,8 @@ public final class PickerActivity extends Activity {
     private Source source = Source.EVERYTHING;
     /** A Watch Later title to play first (opened from its card on Home), until the first fill places it. */
     private String startKey;
+    /** The title opened from the hero leads New & Popular until the filters change or the title is dropped. */
+    private Discovery.Pick featured;
     /** A title (from Watch History) whose look-alikes to play, once, after the first fill. */
     private String likeKey;
     private Kind kind = Kind.BOTH;
@@ -137,12 +139,23 @@ public final class PickerActivity extends Activity {
     private TextView watchLabel;
     private BarProgressView progress;
     private Slot playing, preload;
+    private TextView noTrailer;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         startKey = getIntent().getStringExtra(EXTRA_START);
         likeKey = getIntent().getStringExtra(EXTRA_LIKE);
-        if (startKey != null) source = Source.LATER;
+        String hero = getIntent().getStringExtra(EXTRA_HERO);
+        if (hero != null) {
+            try {
+                featured = Discovery.Pick.parse(new org.json.JSONObject(hero));
+            } catch (org.json.JSONException | IllegalArgumentException e) {
+                Log.w(TAG, "Couldn't read the featured title", e);
+            }
+            source = Source.POPULAR;
+        } else if (startKey != null) {
+            source = Source.LATER;
+        }
         saved = new ArrayList<>(Discovery.stored(this, "saved"));
         shuffled = prefs().getBoolean("shuffle", true);
         unwanted = new java.util.HashSet<>(prefs().getStringSet("not_interested", java.util.Collections.emptySet()));
@@ -189,7 +202,7 @@ public final class PickerActivity extends Activity {
         return getSharedPreferences("picker", MODE_PRIVATE);
     }
 
-    private static final String EXTRA_START = "start", EXTRA_LIKE = "like";
+    private static final String EXTRA_START = "start", EXTRA_LIKE = "like", EXTRA_HERO = "hero";
 
     /** Pick Tonight playing trailers of titles like this one (More Like This in Watch History). */
     static Intent like(android.content.Context ctx, String key) {
@@ -219,6 +232,17 @@ public final class PickerActivity extends Activity {
     /** Pick Tonight showing Watch Later, starting with this title's trailer. */
     static Intent startingWith(android.content.Context ctx, String key) {
         return new Intent(ctx, PickerActivity.class).putExtra(EXTRA_START, key);
+    }
+
+    /** Pick Tonight showing New & Popular, with the selected hero title even if the edition refreshes. */
+    static Intent fromHero(android.content.Context ctx, Discovery.Pick pick) {
+        Intent intent = new Intent(ctx, PickerActivity.class);
+        try {
+            intent.putExtra(EXTRA_HERO, pick.json().toString());
+        } catch (org.json.JSONException e) {
+            throw new IllegalStateException("Couldn't write the featured title", e);
+        }
+        return intent;
     }
 
     /** Titles marked Not Interested or Already Watched, for Settings. */
@@ -314,6 +338,12 @@ public final class PickerActivity extends Activity {
         still = new ImageView(this);
         still.setScaleType(ImageView.ScaleType.CENTER_CROP);
         box.addView(still, new FrameLayout.LayoutParams(-1, -1));
+        // A title chosen on Home with neither trailer nor artwork: say so, so the empty box doesn't read as loading.
+        noTrailer = Tv.text(this, Tv.Type.LABEL);
+        noTrailer.setText("No trailer");
+        noTrailer.setGravity(Gravity.CENTER);
+        noTrailer.setVisibility(View.GONE);
+        box.addView(noTrailer, new FrameLayout.LayoutParams(-1, -1));
         empty = Tv.text(this, Tv.Type.BODY);
         empty.setGravity(Gravity.CENTER);
         empty.setVisibility(View.GONE);
@@ -512,6 +542,7 @@ public final class PickerActivity extends Activity {
 
     /** Takes a title out of Pick Tonight for good (and off Watch Later), and plays the next one. */
     private void drop(Discovery.Pick p, String message) {
+        if (featured != null && featured.key.equals(p.key)) featured = null;
         if (inWatchLater(p)) {
             int i = indexOf(saved, p.key);
             if (i >= 0) saved.remove(i);
@@ -601,7 +632,7 @@ public final class PickerActivity extends Activity {
                     preload = null;
                 }
                 if (playing != null && playing.shown && queue.size() > 1)
-                    preload = new Slot(queue.get((at + 1) % queue.size()));
+                    preload = slot(queue.get((at + 1) % queue.size()));
                 renderUpNext();
                 if (playNow && adding.isEmpty()) {
                     toast.flash("Nothing new like " + p.title + " on your apps");
@@ -720,6 +751,7 @@ public final class PickerActivity extends Activity {
      * otherwise the first match plays.
      */
     private void refilter() {
+        featured = null;
         fill();
         dealUpNext();
         toast.flash(queue.isEmpty() ? "Nothing matches" : "Up Next updated");
@@ -871,16 +903,15 @@ public final class PickerActivity extends Activity {
             if (!genreMatches(p)) continue;
             queue.add(p);
         }
-        // Opened from a card on Home: that title first, even if we've started it (we asked for it by name).
-        if (startKey != null) {
-            Discovery.Pick first = all.get(startKey);
-            if (first != null && !first.trailer.isEmpty()) {
-                int there = indexOf(queue, startKey);
-                if (there >= 0) queue.remove(there);
-                queue.add(0, first);
-            }
-            startKey = null;
+        // A title chosen on Home goes first, even if we've already started it, and even without a trailer: then its
+        // artwork holds the box, and the rest of the shelf plays after it.
+        Discovery.Pick first = featured != null ? featured : all.get(startKey);
+        if (first != null) {
+            int there = indexOf(queue, first.key);
+            if (there >= 0) queue.remove(there);
+            queue.add(0, first);
         }
+        startKey = null;
         Log.i(TAG, source.label + " · " + kind.label + " · " + picked + ": " + queue.size() + " trailers");
         failures = 0;
         if (preload != null) { preload.destroy(); preload = null; }
@@ -890,6 +921,7 @@ public final class PickerActivity extends Activity {
             empty.setVisibility(View.VISIBLE);
             copy.setVisibility(View.INVISIBLE);
             still.setImageDrawable(null);
+            noTrailer.setVisibility(View.GONE);
             cards.removeAllViews();
             stopPulse();
             progress.animate().cancel();
@@ -904,7 +936,7 @@ public final class PickerActivity extends Activity {
             queue.set(keep, playing.pick);
             at = keep;
             renderUpNext();
-            if (playing.shown && queue.size() > 1) preload = new Slot(queue.get((at + 1) % queue.size()));
+            if (playing.shown && queue.size() > 1) preload = slot(queue.get((at + 1) % queue.size()));
         } else {
             show(0);
         }
@@ -938,14 +970,27 @@ public final class PickerActivity extends Activity {
             playing = preload;
         } else {
             if (preload != null) preload.destroy();
-            playing = new Slot(p);
+            playing = slot(p);
         }
         preload = null;
         if (old != null) old.leave();
         progress.setProgress(0f);
-        startPulse();
-        if (resumed) playing.play();
+        if (playing != null) {
+            startPulse();
+            if (resumed) playing.play();
+        } else {
+            // No trailer (only a title chosen on Home gets here): its artwork stays, and the next one warms up.
+            stopPulse();
+            progress.animate().cancel();
+            progress.setAlpha(0f);
+            if (queue.size() > 1) preload = slot(queue.get((at + 1) % queue.size()));
+        }
         renderUpNext();
+    }
+
+    /** A player for this title's trailer; null when it has none. */
+    private Slot slot(Discovery.Pick p) {
+        return p.trailer.isEmpty() ? null : new Slot(p);
     }
 
     private android.animation.ObjectAnimator pulse;
@@ -993,6 +1038,7 @@ public final class PickerActivity extends Activity {
         }
         still.setImageDrawable(null);
         still.setAlpha(1f);
+        noTrailer.setVisibility(p.trailer.isEmpty() && p.art.isEmpty() ? View.VISIBLE : View.GONE);
         String art = p.art;
         int width = getResources().getDisplayMetrics().widthPixels;
         ImageLoader.shared(this).fetch(art, width, bitmap -> {
@@ -1457,7 +1503,7 @@ public final class PickerActivity extends Activity {
                         web.animate().alpha(1f).setDuration(Tv.SLOW).setInterpolator(Tv.ENTER)
                                 .withEndAction(() -> { if (this == playing && shown) still.setAlpha(0f); }).start();
                         // Load the next trailer once this one is safely running, so they don't compete.
-                        if (preload == null && queue.size() > 1) preload = new Slot(queue.get((at + 1) % queue.size()));
+                        if (preload == null && queue.size() > 1) preload = slot(queue.get((at + 1) % queue.size()));
                     }
                     break;
                 case "progress":
@@ -1481,7 +1527,7 @@ public final class PickerActivity extends Activity {
                             queue.remove(gone);
                             if (gone < at) at--;
                             renderUpNext();
-                            preload = new Slot(queue.get((at + 1) % queue.size()));
+                            preload = slot(queue.get((at + 1) % queue.size()));
                         }
                     } else if (this == playing && ++failures < queue.size()) {
                         show(at + 1);

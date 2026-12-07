@@ -316,7 +316,7 @@ final class Discovery {
                             key
                                     + "?append_to_response=watch%2Fproviders,images,videos,"
                                     + (key.startsWith("tv/") ? "content_ratings" : "release_dates")
-                                    + "&include_image_language=null,en&language=en-US");
+                                    + "&include_image_language=null,en&language=en-US" + VIDEO_LANGUAGES);
             JSONObject us =
                     item.getJSONObject("watch/providers")
                             .getJSONObject("results")
@@ -388,7 +388,7 @@ final class Discovery {
             try {
                 JSONObject item = api(key + "?append_to_response=watch%2Fproviders,images,videos,"
                         + (key.startsWith("tv/") ? "content_ratings" : "release_dates")
-                        + "&include_image_language=null,en&language=en-US");
+                        + "&include_image_language=null,en&language=en-US" + VIDEO_LANGUAGES);
                 JSONObject us = item.getJSONObject("watch/providers").getJSONObject("results").optJSONObject("US");
                 JSONArray offers = us == null ? null : us.optJSONArray("flatrate");
                 if (offers == null) continue;
@@ -530,7 +530,7 @@ final class Discovery {
                 api(key
                         + "?append_to_response=watch%2Fproviders,images,videos,"
                         + (show ? "content_ratings,aggregate_credits" : "release_dates,credits")
-                        + "&include_image_language=null,en&language=en-US");
+                        + "&include_image_language=null,en&language=en-US" + VIDEO_LANGUAGES);
         Where w = where(item.optJSONObject("watch/providers"), installed);
         Service s = w == null ? null : w.service;
         return new Object[] {build(key, item, s, w != null && w.rent(), false), item};
@@ -541,7 +541,7 @@ final class Discovery {
                 api(key
                         + "?append_to_response=watch%2Fproviders,images,videos,"
                         + (key.startsWith("tv/") ? "content_ratings" : "release_dates")
-                        + "&include_image_language=null,en&language=en-US");
+                        + "&include_image_language=null,en&language=en-US" + VIDEO_LANGUAGES);
         Where w = where(item.optJSONObject("watch/providers"), installed);
         Service s = w == null ? null : w.service;
         return build(key, item, s, w != null && w.rent(), false);
@@ -649,14 +649,28 @@ final class Discovery {
         return "";
     }
 
+    /**
+     * TMDB returns only English videos with language=en-US. Many Indian, Korean and European titles file their
+     * trailer under the original language, so ask for those too; trailer() still prefers an English one.
+     */
+    private static final String VIDEO_LANGUAGES =
+            "&include_video_language=en,null,hi,ta,te,ml,kn,mr,bn,pa,gu,ko,ja,zh,es,fr,de,it,pt,tr,th,id";
+
+    /**
+     * The YouTube trailer to play: an official trailer in English, then one in any language, then any trailer, then
+     * a teaser. Empty when TMDB has none.
+     */
     private static String trailer(JSONArray videos) throws JSONException {
+        String[] best = new String[4];
         for (int i = 0; i < videos.length(); i++) {
             JSONObject v = videos.getJSONObject(i);
-            if (v.optString("site").equals("YouTube")
-                    && v.optString("type").equals("Trailer")
-                    && v.optBoolean("official")
-                    && v.optString("key").matches("[A-Za-z0-9_-]{11}")) return v.getString("key");
+            if (!v.optString("site").equals("YouTube") || !v.optString("key").matches("[A-Za-z0-9_-]{11}")) continue;
+            boolean trailer = v.optString("type").equals("Trailer"), official = v.optBoolean("official");
+            int rank = trailer && official && "en".equals(v.optString("iso_639_1")) ? 0
+                    : trailer && official ? 1 : trailer ? 2 : v.optString("type").equals("Teaser") ? 3 : -1;
+            if (rank >= 0 && best[rank] == null) best[rank] = v.getString("key");
         }
+        for (String key : best) if (key != null) return key;
         return "";
     }
 

@@ -350,6 +350,10 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         host.launchPick(pick);
     }
 
+    void openFeaturedTrailer(Discovery.Pick pick) {
+        host.start(PickerActivity.fromHero(ctx, pick));
+    }
+
     void openTrailer(Discovery.Pick pick) {
         if (!pick.trailer.isEmpty())
             host.start(new Intent(ctx, TrailerActivity.class).putExtra("video", pick.trailer));

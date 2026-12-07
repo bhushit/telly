@@ -202,9 +202,12 @@ final class CinemaHome extends FrameLayout {
         actionParams.topMargin = dp(18);
         details.addView(actions, actionParams);
         open = actionButton(R.drawable.ic_play, "Watch", () -> owner.openFeatured(current()));
-        trailer =
-                actionButton(
-                        R.drawable.ic_trailer, null, () -> owner.openTrailer(current()));
+        trailer = actionButton(R.drawable.ic_trailer, null, () -> {
+            Discovery.Pick movie = current();
+            if (movie == null) return;
+            if (fromList == null) owner.openFeaturedTrailer(movie);
+            else owner.openTrailer(movie);
+        });
         trailer.setContentDescription("Watch trailer");
         save = actionButton(R.drawable.ic_bookmark, null, this::toggleSave);
         saveIcon = (ImageView) save.getChildAt(0);
@@ -1019,11 +1022,9 @@ final class CinemaHome extends FrameLayout {
                         item.service == null ? null : item.service.pkg,
                         item.art,
                         0,
-                        // Its trailer in Pick Tonight, with the rest of Watch Later up next; no trailer, the hero.
-                        () -> {
-                            if (item.trailer.isEmpty()) showInHero(item);
-                            else owner.openPicker(item);
-                        });
+                        // Pick Tonight, on this title's trailer (or its artwork, without one), with the rest of Watch
+                        // Later up next.
+                        () -> owner.openPicker(item));
                 card.setOnLongClickListener(v -> {
                     v.setPressed(false);
                     owner.showPickMenu(v, item, true);

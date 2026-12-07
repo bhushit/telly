@@ -47,6 +47,8 @@ YTDLP = HOME / "venv" / "bin" / "yt-dlp"
 CLAUDE = os.environ.get("CLAUDE_BIN", str(Path.home() / ".local" / "bin" / "claude"))
 BATCH = 12
 DETAILS_MAX_AGE = 7 * 86400
+# Bump when details() changes what it reads, so cached details are fetched again on the next run.
+DETAILS_VERSION = 2
 
 # TMDB provider IDs for the services Telly knows, in the order to prefer when several carry a title.
 # Keep in step with app/src/main/java/dev/couch/home/Service.java.
@@ -201,14 +203,22 @@ def rating_of(item, show):
     return ""
 
 
+# TMDB returns only English videos with language=en-US. Many Indian, Korean and European titles file their trailer
+# under the original language, so ask for those too; trailer_of still prefers an English one.
+# Keep in step with Discovery.VIDEO_LANGUAGES on the TV.
+VIDEO_LANGUAGES = "en,null,hi,ta,te,ml,kn,mr,bn,pa,gu,ko,ja,zh,es,fr,de,it,pt,tr,th,id"
+
+
 def trailer_of(videos):
-    for v in videos:
-        if v.get("site") == "YouTube" and v.get("type") == "Trailer" and v.get("official"):
-            return v.get("key", "")
-    for v in videos:
-        if v.get("site") == "YouTube" and v.get("type") == "Trailer":
-            return v.get("key", "")
-    return ""
+    """An official English trailer, then an official one in any language, then any trailer, then a teaser."""
+    def rank(v):
+        trailer, official = v.get("type") == "Trailer", v.get("official")
+        if trailer and official and v.get("iso_639_1") == "en":
+            return 0
+        return 1 if trailer and official else 2 if trailer else 3 if v.get("type") == "Teaser" else None
+    found = [(rank(v), i, v["key"]) for i, v in enumerate(videos)
+             if v.get("site") == "YouTube" and v.get("key") and rank(v) is not None]
+    return min(found)[2] if found else ""
 
 
 def title_key(title):
@@ -245,7 +255,8 @@ def find(answer, token, exact_title=False):
 def details(key, token):
     show = key.startswith("tv/")
     item = tmdb(f"{key}?append_to_response=images,videos,{'content_ratings' if show else 'release_dates'}"
-                "&include_image_language=null,en&language=en-US", token)
+                "&include_image_language=null,en&language=en-US"
+                f"&include_video_language={VIDEO_LANGUAGES}", token)
     backdrop = best_backdrop(item.get("images", {}).get("backdrops", []))
     if not backdrop and item.get("backdrop_path"):
         backdrop = item["backdrop_path"]
@@ -262,6 +273,7 @@ def details(key, token):
         "trailer": trailer_of(item.get("videos", {}).get("results", [])),
         "homepage": item.get("homepage") or "",
         "fetched": time.time(),
+        "version": DETAILS_VERSION,
     }
 
 
@@ -373,10 +385,11 @@ def feed_item(video, token, now, exact_title=False):
         video["tmdb"] = find(video["answer"], token, exact_title=exact_title)
     if not video["tmdb"]:
         return None
-    if now - video.get("details", {}).get("fetched", 0) > DETAILS_MAX_AGE:
+    cached = video.get("details", {})
+    if now - cached.get("fetched", 0) > DETAILS_MAX_AGE or cached.get("version") != DETAILS_VERSION:
         video["details"] = details(video["tmdb"], token)
     service, rent = availability(video["tmdb"], token)
-    item = {k: v for k, v in video["details"].items() if k != "fetched"}
+    item = {k: v for k, v in video["details"].items() if k not in ("fetched", "version")}
     return {**item, "service": service, "rent": rent}
 
 

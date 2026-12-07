@@ -41,6 +41,8 @@ Top to bottom, as on Apple TV:
 4. **Description:** whole sentences that fill about two lines (`Discovery.logline`), in a column 31% of the screen wide. A stub such as "Paris, 1830." brings the next sentence with it.
 5. **Actions:** a labelled primary pill (▶ Watch), then round icon buttons, all 34 dp tall.
 
+For featured titles, **Trailer** opens Pick Tonight on the selected movie or show with **New & Popular** up next. Back returns to that title with Trailer focused.
+
 Spacing: badge 12 → logo 12 → metadata 11 → description 18 → actions 16 → page dots.
 
 ## Layout and sections
@@ -112,7 +114,7 @@ One row for everything the household meant to watch: titles bookmarked in the he
 
 - The first card is **Pick Tonight**: one white star on a royal purple gradient (`Tv.pickSurface`), nothing else. Like any card, its name and "Watch trailers" show beneath it when focused.
 - Rows run to the screen's left edge, and nothing clips a focused card, so the first card grows without being cut and cards scrolled past show at the edge. Faces still start at the inset.
-- OK opens Pick Tonight on that title: its trailer plays first, with the menu set to *Watch Later* so the rest of the row comes up next (decided 2026-12-06; it used to bring the title into the hero). A title with no trailer still comes into the hero with its reason, "From a clip you saved", as the badge. A title none of our services carries shows **Rent or Buy**, which opens Google TV search for it.
+- OK opens Pick Tonight on that title: its trailer plays first, with the menu set to *Watch Later* so the rest of the row comes up next (decided 2026-12-06; it used to bring the title into the hero). A title with no trailer opens there too: its artwork holds the trailer box, with no progress line, and the rest of Watch Later plays after it (decided 2026-12-07; it used to come into the hero). Trailers are looked up in the title's own language too, and a teaser stands in when there's no trailer, so few titles land here. A title none of our services carries shows **Rent or Buy**, which opens Google TV search for it.
 - Clip titles swap the bookmark for **⋯**: *Your Saved Clip* (or *Your Saved Recap*) opens the clip in the YouTube app as a reminder; *Remove from Watch Later* hides it on this TV. Holding OK on a card opens the same menu, with *Watch* and *Trailer* first. Every title's menu also has the thumbs, with *Watched* until we've watched it (see "Like and Dislike").
 - *Your Saved Reel* opens Instagram’s player centred on black. Size the player for the full portrait frame and leave `REEL_CHROME` (80 dp) for Instagram’s player controls and attribution. OK pauses or plays. If the embed is unavailable, centre the original post’s 144 dp QR code (`REEL_QR`) with the title and scan instructions.
 - The official trailer is the preview; the saved clip only plays when asked for.
@@ -120,7 +122,7 @@ One row for everything the household meant to watch: titles bookmarked in the he
 
 ## Pick Tonight
 
-A screen for choosing what to watch: trailers play one after another, as in the reel Netflix shows after something ends, but opened when we want it and filled from what we choose. Opened from the first card in Home's Watch Later row, or Apps → Telly → **Pick Tonight** (`PickerActivity`). Its mark is a single star (`ic_pick`), on the card, the Apps tile and beside the page title. A first version, meant to change as we use it.
+A screen for choosing what to watch: trailers play one after another, as in the reel Netflix shows after something ends, but opened when we want it and filled from what we choose. Open it with **Trailer** on a featured title, from Home's Watch Later row, or Apps → Telly → **Pick Tonight** (`PickerActivity`). Its mark is a single star (`ic_pick`), on the card, the Apps tile and beside the page title. A first version, meant to change as we use it.
 
 - **Layout.** The `PAGE` title at the inset with three menus at the top right, reading like a sentence: **Everything ▾ · Movies & Shows ▾ · Any Genre ▾**, then the shuffle toggle. The trailer sits in a 496 dp 16:9 box on the right (`PREVIEW`), with the title beside it in the hero's order (logo, metadata, a three-line description, actions) resting on the box's bottom edge. A 3 dp progress line runs under the box. *Up Next* is a row of six-across cards below: the titles already played sit off to the left, then the playing one (labelled *Now Playing*), then what comes next. The playing card rests at the inset; Left scrolls back to earlier titles. The focused card shows its title. The title's artwork fills the page behind everything at 50%, under a dark shade, and crossfades with each title.
 - **Above the title, where it came from**, quietly: a 14 dp mark and a `LABEL` word, no pill. All marks are one colour, at the label's grey: YouTube's play badge and *Saved Clip*, Instagram's camera and *Saved Reel*, a bookmark and *Saved*, or a rising line and *Trending*.
