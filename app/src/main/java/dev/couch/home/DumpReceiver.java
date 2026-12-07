@@ -19,10 +19,34 @@ import java.util.Map;
  * {@code adb shell am broadcast -a dev.couch.home.DUMP -n dev.couch.home/.DumpReceiver}
  */
 public final class DumpReceiver extends BroadcastReceiver {
+    /** Quiet mode switches itself off after this long, so a forgotten test never leaves the family's trailers silent. */
+    private static final long QUIET_MS = 2 * 60 * 60 * 1000L;
+
+    /**
+     * Whether Telly's own players (Pick Tonight's trailers, the full-screen trailer) should stay muted: set over adb
+     * while an agent tests on the TV, because the box can't reliably mute the TV itself (its mute key goes to the TV
+     * over HDMI-CEC as a toggle, with no way to read it back).
+     */
+    static boolean quiet(Context ctx) {
+        return System.currentTimeMillis() < ctx.getSharedPreferences("testing", Context.MODE_PRIVATE)
+                .getLong("quiet_until", 0);
+    }
+
+    static void setQuiet(Context ctx, boolean on) {
+        ctx.getSharedPreferences("testing", Context.MODE_PRIVATE).edit()
+                .putLong("quiet_until", on ? System.currentTimeMillis() + QUIET_MS : 0).apply();
+    }
+
     private static final String TAG = "CouchDump";
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
+        // Testing on the TV: {@code --ez quiet true} plays Telly's trailers muted, {@code false} brings the sound back.
+        if (intent.hasExtra("quiet")) {
+            setQuiet(ctx, intent.getBooleanExtra("quiet", false));
+            Log.i(TAG, "quiet: " + quiet(ctx));
+            return;
+        }
         // While history is young: {@code --ez rebuild_history true} rebuilds it from the raw log, then dump again.
         if (intent.getBooleanExtra("rebuild_history", false)) {
             History.get(ctx).rebuild();

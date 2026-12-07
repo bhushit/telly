@@ -53,6 +53,6 @@ The watch history (`History`, `Viewing`) lives in `files/history.jsonl` on the T
 Use the [`tv-check`](.claude/skills/tv-check/SKILL.md) skill. In short:
 
 - The TV is someone's living room. If something is playing, ask before taking it over. If the TV is asleep, waking it for testing is fine; put it back to sleep afterward (`input keyevent KEYCODE_SLEEP`).
-- Test on mute: people at home who don't know the TV is being tested can be startled by a trailer's sound. Mute before anything plays (`input keyevent KEYCODE_VOLUME_MUTE`, after checking it isn't muted already), and unmute when you finish, before putting the TV to sleep or handing it back. The skill below shows how to check the mute state.
+- Test quietly: people at home who don't know the TV is being tested can be startled by a trailer's sound. Before anything plays, turn on Telly's quiet mode (the DUMP broadcast above with `--ez quiet true`; its trailers then play muted), and turn it off (`--ez quiet false`) when you finish, before putting the TV to sleep or handing it back. Don't use the mute key: with the TV awake it toggles the TV's own mute over HDMI-CEC, which can't be read back. Quiet mode switches itself off after two hours.
 - Screenshot the states listed in `DESIGN.md` → "Done means checked on the TV", look at each one against the rules, and fix what's off before reporting.
 - Share the screenshots as links.

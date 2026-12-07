@@ -33,7 +33,8 @@ public final class TrailerActivity extends Activity {
         player.setWebChromeClient(new WebChromeClient());
         setContentView(player);
         player.requestFocus();
-        player.loadUrl("https://www.youtube.com/embed/" + id + "?autoplay=1&playsinline=1&fs=0",
+        player.loadUrl("https://www.youtube.com/embed/" + id + "?autoplay=1&playsinline=1&fs=0"
+                        + (DumpReceiver.quiet(this) ? "&mute=1" : ""),
                 Collections.singletonMap("Referer", "https://" + getPackageName() + "/"));
     }
 

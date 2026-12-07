@@ -1498,7 +1498,8 @@ public final class PickerActivity extends Activity {
                 + "onError:function(e){telly.event('error',''+e.data);}}});}"
                 + "function warmed(){timer=0;warm=true;if(live)reveal();else player.setPlaybackRate(0.25);}"
                 + "function reveal(){shown=true;player.setPlaybackRate(1);"
-                + "player.unMute();player.setVolume(100);player.playVideo();telly.event('playing','');}"
+                + (DumpReceiver.quiet(this) ? "" : "player.unMute();player.setVolume(100);")
+                + "player.playVideo();telly.event('playing','');}"
                 + "function go(){live=true;if(warm){reveal();}else if(ready){player.mute();player.playVideo();}}"
                 + "function hold(){live=false;if(!ready)return;"
                 + "shown=false;warm=false;if(timer){clearTimeout(timer);timer=0;}player.pauseVideo();}"
