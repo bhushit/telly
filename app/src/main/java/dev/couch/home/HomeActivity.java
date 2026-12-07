@@ -134,12 +134,32 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
         setContentView(screen.root);
         screen.setClips(Clips.cached(this));
         debugShow(getIntent());
+        searchPerson(getIntent());
     }
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (ACTION_HOME.equals(intent.getAction())) screen.goHome();
         debugShow(intent);
+        searchPerson(intent);
+    }
+
+    static final String ACTION_PERSON = "dev.couch.home.PERSON";
+
+    /** Search opened on one person's titles: a face chosen in Watch History's side panel. */
+    static Intent person(android.content.Context ctx, int id, String name, String photo) {
+        return new Intent(ctx, HomeActivity.class).setAction(ACTION_PERSON).putExtra("person", id)
+                .putExtra("name", name).putExtra("photo", photo == null ? "" : photo)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+    }
+
+    private void searchPerson(Intent intent) {
+        if (intent == null || !ACTION_PERSON.equals(intent.getAction())) return;
+        int id = intent.getIntExtra("person", 0);
+        String name = intent.getStringExtra("name");
+        if (id <= 0 || name == null) return;
+        String photo = intent.getStringExtra("photo");
+        main.post(() -> screen.searchPerson(id, name, photo == null || photo.isEmpty() ? null : photo));
     }
 
     /** Debug builds only: `am start ... --es show settings|apps|home` opens a screen without pressing keys. */

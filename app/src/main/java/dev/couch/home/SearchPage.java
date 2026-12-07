@@ -195,6 +195,23 @@ final class SearchPage extends FrameLayout {
         if (!hasFocus()) firstKey.requestFocus();
     }
 
+    /** Opened on one person (a face in Watch History): their name as the query, and their titles. */
+    void showPerson(int id, String name, String photo) {
+        query.setLength(0);
+        query.append(name.toLowerCase(java.util.Locale.US));
+        renderPrompt();
+        whenAppsKnown(() -> openPerson(new Search.Result("person/" + id, name, photo, null, null, id)), 20);
+    }
+
+    /**
+     * Runs once Telly knows which apps are installed (right after a start it may not yet), so titles are sorted into
+     * On Your Apps correctly. Gives up waiting after a few seconds and runs anyway.
+     */
+    private void whenAppsKnown(Runnable then, int triesLeft) {
+        if (!owner.installedApps().isEmpty() || triesLeft <= 0) then.run();
+        else main.postDelayed(() -> whenAppsKnown(then, triesLeft - 1), 200);
+    }
+
     /** Words from voice typing replace the query, and focus moves to what they found. */
     void voiceResult(String words) {
         if (words == null || words.trim().isEmpty()) return;

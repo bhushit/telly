@@ -257,6 +257,14 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         show(Page.SEARCH, null);
     }
 
+    /** Search, opened on one person's titles (from a face in Watch History). */
+    void searchPerson(int id, String name, String photo) {
+        searchFrom = Page.HOME;
+        fromSearch = null;
+        show(Page.SEARCH, null);
+        search.showPerson(id, name, photo);
+    }
+
     void voiceResult(String words) {
         if (page == Page.SEARCH) search.voiceResult(words);
     }
