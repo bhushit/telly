@@ -27,6 +27,14 @@ adb -s $TV shell "dumpsys power | grep -m1 mWakefulness; dumpsys media_session |
 
 - If the TV is **awake and something is PLAYING (state 3)**, ask the user before taking over.
 - If the TV is **asleep**, waking it for testing is fine: `input keyevent KEYCODE_WAKEUP`.
+- **Test on mute.** Trailers and previews play with sound, and someone at home who doesn't know the TV is being tested can be startled by it. Before anything plays, read the mute state, then mute if it isn't already, and confirm:
+  ```sh
+  muted() { adb -s $TV shell dumpsys audio | grep -A4 '^- STREAM_MUSIC:' | grep -m1 'Muted:'; }
+  muted                                              # remember this: "Muted: false" means you mute and must unmute
+  adb -s $TV shell input keyevent KEYCODE_VOLUME_MUTE  # only if it said false; it toggles
+  muted                                              # should now say "Muted: true"
+  ```
+  If it still says false, the key may have gone to the TV over HDMI-CEC; mention it in the report rather than pressing it again blind.
 
 Open Home: `adb -s $TV shell am start -n dev.couch.home/.HomeActivity`. After an install that changes discovery data, allow about 25 s for the refresh. `logcat -d | grep CouchDiscovery` shows `Refreshed US edition: N titles`.
 
@@ -81,6 +89,7 @@ Fix what's off, rebuild and shoot again. Report what you observed, not what you 
 
 ## 5. Finish
 
+- Unmute if you muted it (`input keyevent KEYCODE_VOLUME_MUTE`, then `muted` should say false), so the TV is left as you found it. Do this before putting it to sleep or handing it back, never leave it muted. If it was already muted when you started, leave it muted.
 - Put the TV back to sleep if you woke it: `input keyevent KEYCODE_SLEEP`. Confirm `mWakefulness=Asleep`.
 - Share the final screenshots as Markdown links. If the change alters a screen pictured in `design/reference/`, replace the matching `couch-*.jpg` there (1600 px wide JPEG) and update its notes.
 - Delete `/tmp/couch-check`.
