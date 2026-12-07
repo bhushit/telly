@@ -717,20 +717,30 @@ public final class HistoryActivity extends Activity {
         q.meta.setText(localMeta(c));
         if (!art) q.meta.setVisibility(View.GONE);
 
+        // The buttons sit beside the poster, under the facts: the main one on its own line, then the trailer and More
+        // Like This.
         q.buttons = new LinearLayout(this);
-        q.buttons.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams ba = new LinearLayout.LayoutParams(-1, dp(Tv.BUTTON));
-        ba.topMargin = dp(16);
-        body.addView(q.buttons, ba);
-        View primary = pill(q.buttons, R.drawable.ic_play, primaryWords(q, null), () -> watch(q));
+        q.buttons.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams ba = new LinearLayout.LayoutParams(-1, -2);
+        ba.topMargin = dp(12);
+        facts.addView(q.buttons, ba);
+        LinearLayout first = new LinearLayout(this);
+        first.setGravity(Gravity.CENTER_VERTICAL);
+        q.buttons.addView(first, new LinearLayout.LayoutParams(-1, dp(Tv.BUTTON)));
+        View primary = pill(first, R.drawable.ic_play, primaryWords(q, null), () -> watch(q));
         q.primaryLabel = (TextView) primary.getTag();
         if (art) {
-            q.trailer = pill(q.buttons, R.drawable.ic_trailer, null, () -> {
+            LinearLayout second = new LinearLayout(this);
+            second.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams sa = new LinearLayout.LayoutParams(-1, dp(Tv.BUTTON));
+            sa.topMargin = dp(8);
+            q.buttons.addView(second, sa);
+            q.trailer = pill(second, R.drawable.ic_trailer, null, () -> {
                 if (q.known != null && q.known.pick != null && !q.known.pick.trailer.isEmpty())
                     startActivity(new android.content.Intent(this, TrailerActivity.class).putExtra("video", q.known.pick.trailer));
             });
             q.trailer.setVisibility(View.GONE);
-            pill(q.buttons, R.drawable.ic_pick, "More Like This", () -> {
+            pill(second, R.drawable.ic_pick, "More Like This", () -> {
                 if (q.known != null && q.known.pick != null) startActivity(PickerActivity.like(this, q.known.pick.key));
                 else toast.flash(q.asked ? "Couldn't find " + c.title + " to match" : "Still looking it up…");
             });
@@ -795,7 +805,7 @@ public final class HistoryActivity extends Activity {
     }
 
     /** The poster's width in the side panel. */
-    private static final int POSTER_W = 96;
+    private static final int POSTER_W = 110;
 
     private TextView line(LinearLayout parent, Tv.Type type, int topDp) {
         TextView t = Tv.text(this, type);
@@ -860,30 +870,53 @@ public final class HistoryActivity extends Activity {
         return b;
     }
 
-    /** Left and Right along the buttons (Left off the first closes the panel); Down to the rows below. */
+    /**
+     * The buttons' lines: Left and Right along a line (Left off its first closes the panel), Up and Down between the
+     * lines, and Down from the last on to the rows below.
+     */
     private void wireButtons(Quick q) {
-        for (int i = 0; i < q.buttons.getChildCount(); i++) {
-            View b = q.buttons.getChildAt(i);
-            b.setOnKeyListener((v, k, ev) -> {
-                boolean down = ev.getAction() == KeyEvent.ACTION_DOWN;
-                List<View> shown = new ArrayList<>();
-                for (int j = 0; j < q.buttons.getChildCount(); j++)
-                    if (q.buttons.getChildAt(j).getVisibility() == View.VISIBLE) shown.add(q.buttons.getChildAt(j));
-                int at = shown.indexOf(v);
-                if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    if (down) {
-                        if (at <= 0) closeSheet();
-                        else shown.get(at - 1).requestFocus();
+        List<LinearLayout> lines = new ArrayList<>();
+        for (int i = 0; i < q.buttons.getChildCount(); i++) lines.add((LinearLayout) q.buttons.getChildAt(i));
+        for (int li = 0; li < lines.size(); li++) {
+            LinearLayout line = lines.get(li);
+            int index = li;
+            for (int i = 0; i < line.getChildCount(); i++) {
+                line.getChildAt(i).setOnKeyListener((v, k, ev) -> {
+                    boolean down = ev.getAction() == KeyEvent.ACTION_DOWN;
+                    List<View> shown = visible(line);
+                    int at = shown.indexOf(v);
+                    if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
+                        if (down) {
+                            if (at <= 0) closeSheet();
+                            else shown.get(at - 1).requestFocus();
+                        }
+                        return true;
                     }
-                    return true;
-                }
-                if (k == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    if (down && at < shown.size() - 1) shown.get(at + 1).requestFocus();
-                    return true;
-                }
-                return k == KeyEvent.KEYCODE_DPAD_UP;
-            });
+                    if (k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        if (down && at < shown.size() - 1) shown.get(at + 1).requestFocus();
+                        return true;
+                    }
+                    if (k == KeyEvent.KEYCODE_DPAD_UP) {
+                        if (down && index > 0 && !visible(lines.get(index - 1)).isEmpty())
+                            visible(lines.get(index - 1)).get(0).requestFocus();
+                        return true;
+                    }
+                    if (k == KeyEvent.KEYCODE_DPAD_DOWN && index < lines.size() - 1) {
+                        if (down && !visible(lines.get(index + 1)).isEmpty())
+                            visible(lines.get(index + 1)).get(0).requestFocus();
+                        return true;
+                    }
+                    return false;
+                });
+            }
         }
+    }
+
+    private static List<View> visible(LinearLayout line) {
+        List<View> out = new ArrayList<>();
+        for (int i = 0; i < line.getChildCount(); i++)
+            if (line.getChildAt(i).getVisibility() == View.VISIBLE) out.add(line.getChildAt(i));
+        return out;
     }
 
     /** Opens the title in its app: the title's own page when TMDB has a link, else the app we watched it in. */
@@ -1056,7 +1089,8 @@ public final class HistoryActivity extends Activity {
             if (!who[2].isEmpty()) ImageLoader.shared(this).into(photo, who[2], dp(FACE), null);
             TextView name = Tv.text(this, Tv.Type.DETAIL);
             String[] parts = who[1].split(" ");
-            name.setText(parts[0]);
+            // A first name, unless it's an initial ("J. D. Pardo"): then the whole name.
+            name.setText(parts[0].length() <= 2 ? who[1] : parts[0]);
             name.setSingleLine(true);
             name.setEllipsize(TextUtils.TruncateAt.END);
             name.setGravity(Gravity.CENTER);
