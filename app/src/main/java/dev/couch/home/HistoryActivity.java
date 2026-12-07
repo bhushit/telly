@@ -419,18 +419,15 @@ public final class HistoryActivity extends Activity {
         col.setClipChildren(false);
         Tiles.Ring ring = Tiles.ring(this);
         ring.lift = 1.08f;
-        // A little stage: the awards' curtain and valance, Telly, and the gold lettering.
+        // A little stage: the awards' curtain and valance, and the gold lettering.
         RoundFrame face = new RoundFrame(this, dp(Tv.CORNER), Curtain.BODY, 0, 0);
         face.addView(new Curtain(this, true, 22), new FrameLayout.LayoutParams(-1, -1));
         face.addView(new Curtain.Valance(this), new FrameLayout.LayoutParams(-1, dp(26), Gravity.TOP));
         LinearLayout inner = new LinearLayout(this);
         inner.setOrientation(LinearLayout.VERTICAL);
         inner.setGravity(Gravity.CENTER);
-        ImageView mark = new ImageView(this);
-        mark.setImageResource(R.drawable.telly);
-        inner.addView(mark, new LinearLayout.LayoutParams(dp(40), dp(40)));
         TextView the = Curtain.gold(this, "THE TELLY", 12, .12f);
-        the.setPadding(0, dp(10), 0, dp(2));
+        the.setPadding(0, 0, 0, dp(2));
         inner.addView(the);
         inner.addView(Curtain.gold(this, "AWARDS", 18, .1f));
         TextView month = Curtain.gold(this, new java.text.DateFormatSymbols(Locale.US).getMonths()[m.month]

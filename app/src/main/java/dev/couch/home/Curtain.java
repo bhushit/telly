@@ -9,7 +9,6 @@ import android.graphics.Shader;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -105,17 +104,13 @@ final class Curtain extends View {
         return t;
     }
 
-    /** "THE TELLY AWARDS" with Telly above it and a line beneath (the month, or a sign-off). */
+    /** "THE TELLY AWARDS" with a line beneath (the month, or a sign-off). Lettering only: no Telly, it broke the mood. */
     static LinearLayout wordmark(Context ctx, String under, float scale) {
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER_HORIZONTAL);
-        ImageView telly = new ImageView(ctx);
-        telly.setImageResource(R.drawable.telly);
-        int size = Tv.dp(ctx, 70 * scale);
-        box.addView(telly, new LinearLayout.LayoutParams(size, size));
         TextView the = gold(ctx, "THE", 16 * scale, .5f);
-        the.setPadding(0, Tv.dp(ctx, 12 * scale), 0, Tv.dp(ctx, 4 * scale));
+        the.setPadding(0, 0, 0, Tv.dp(ctx, 4 * scale));
         // Each line sized to its own lettering, never squeezed to the narrowest line's width.
         box.addView(the, new LinearLayout.LayoutParams(-2, -2));
         box.addView(gold(ctx, "TELLY AWARDS", 50 * scale, .08f), new LinearLayout.LayoutParams(-2, -2));
