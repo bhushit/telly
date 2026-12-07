@@ -442,11 +442,13 @@ public final class PickerActivity extends Activity {
         Discovery.Pick p = current();
         if (p == null) return;
         List<TvMenu.Item> items = new ArrayList<>();
-        items.addAll(Taste.items(this, p.title, p.key, p, "pick_tonight", said -> {
-            if (said != null) toast.flash(said);
-        }));
+        // A rating is about the title, not its trailer: thumbs on their own only once we've watched it here;
+        // otherwise they come with Already Watched ("we've seen it, and liked it").
+        boolean watched = Taste.watched(this, p.title);
+        if (watched) items.add(Taste.rate(this, p.title, p.key, p, "pick_tonight", toast::flash));
         items.add(new TvMenu.Item("More Like This", () -> moreLike(p)));
-        items.add(new TvMenu.Item("Already Watched", () -> alreadyWatched(p)));
+        if (watched) items.add(new TvMenu.Item("Already Watched", () -> alreadyWatched(p, Taste.NONE)));
+        else items.add(Taste.seen(this, p.title, p.key, p, "pick_tonight", mark -> alreadyWatched(p, mark)));
         items.add(new TvMenu.Item("Not Interested", () -> notInterested(p)));
         openMenu(more, p.title, items, null, false);
     }
@@ -455,12 +457,20 @@ public final class PickerActivity extends Activity {
      * Already watched: like Not Interested (the next trailer plays, the title leaves Pick Tonight and Watch Later), but
      * remembered as seen, which says something different about our taste and is the start of a rewatch list.
      */
-    private void alreadyWatched(Discovery.Pick p) {
+    private void alreadyWatched(Discovery.Pick p, int mark) {
         signal("already_watched", p);
         History.mark(this, p, "pick_tonight");
         seen.add(p.key);
         prefs().edit().putStringSet("watched", new java.util.HashSet<>(seen)).apply();
-        drop(p, "Marked " + p.title + " as watched");
+        drop(p, Taste.seenSaid(p.title, mark));
+    }
+
+    /** Already Watched from elsewhere (Home): the title stays out of Pick Tonight, as if marked here. */
+    static void markWatched(android.content.Context ctx, String key) {
+        android.content.SharedPreferences p = ctx.getSharedPreferences("picker", MODE_PRIVATE);
+        java.util.Set<String> all = new java.util.HashSet<>(p.getStringSet("watched", java.util.Collections.emptySet()));
+        all.add(key);
+        p.edit().putStringSet("watched", all).apply();
     }
 
     /**

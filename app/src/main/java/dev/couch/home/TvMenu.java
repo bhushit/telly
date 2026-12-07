@@ -7,6 +7,7 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -24,6 +25,15 @@ final class TvMenu extends FrameLayout {
         final boolean checkable, stays;
         /** Ticked; a multi-select's action may change other items' ticks too. */
         boolean on;
+        /**
+         * A thumbs row (Like and Dislike): the title's mark (1, -1 or 0), what to do with a choice (1, -1, or 0 for the
+         * label), the words beside the thumbs (at rest, on the up thumb, on the down), and whether the label is itself a
+         * choice. Null for an ordinary row.
+         */
+        int mark;
+        java.util.function.IntConsumer pick;
+        String[] says;
+        boolean labelPicks;
 
         Item(String label, Runnable action) {
             this(label, action, false, false, false);
@@ -40,6 +50,19 @@ final class TvMenu extends FrameLayout {
         /** One of several: ticked when it's the current choice; choosing it closes the menu. */
         static Item choice(String label, boolean on, Runnable action) {
             return new Item(label, action, true, false, on);
+        }
+
+        /**
+         * Two thumbs in one row. {@code says} are the words beside them: at rest, with the up thumb focused, with the
+         * down one. With {@code labelPicks} the words are a choice of their own ({@code pick} gets 0).
+         */
+        static Item thumbs(int mark, String[] says, boolean labelPicks, java.util.function.IntConsumer pick) {
+            Item i = new Item(says[0], null, false, false, false);
+            i.mark = mark;
+            i.says = says;
+            i.labelPicks = labelPicks;
+            i.pick = pick;
+            return i;
         }
 
         /** Part of a multi-select: OK ticks or unticks it and the menu stays open. */
@@ -106,7 +129,13 @@ final class TvMenu extends FrameLayout {
         heading.setSingleLine(true);
         heading.setPadding(Tv.dp(getContext(), 12), 0, Tv.dp(getContext(), 12), Tv.dp(getContext(), 8));
         panel.addView(heading);
-        for (Item item : items) panel.addView(row(item));
+        boolean wide = false;
+        for (Item item : items) {
+            panel.addView(item.pick != null ? thumbsRow(item) : row(item));
+            wide |= item.pick != null;
+        }
+        // Room for the thumbs and their words beside them.
+        panel.getLayoutParams().width = Tv.dp(getContext(), wide ? 252 : 220);
         open = true;
         animate().cancel();
         panel.animate().cancel();
@@ -219,6 +248,102 @@ final class TvMenu extends FrameLayout {
                     if (k == KeyEvent.KEYCODE_DPAD_UP && index <= 1) return true;
                     return k == KeyEvent.KEYCODE_DPAD_DOWN && index == panel.getChildCount() - 1;
                 });
+        LinearLayout.LayoutParams lp =
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Tv.dp(ctx, 36));
+        lp.topMargin = Tv.dp(ctx, 2);
+        row.setLayoutParams(lp);
+        return row;
+    }
+
+    /**
+     * Like and Dislike in one row: words on the left, the two thumbs on the right. Left and Right move between them;
+     * the words say what the focused thumb means. The title's mark is a filled thumb.
+     */
+    private View thumbsRow(Item item) {
+        Context ctx = getContext();
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView words = Tv.text(ctx, Tv.Type.BUTTON);
+        words.setSingleLine(true);
+        words.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        words.setGravity(Gravity.CENTER_VERTICAL);
+        words.setPadding(Tv.dp(ctx, 12), 0, Tv.dp(ctx, 8), 0);
+        words.setText(item.says[0]);
+        row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        int[] focused = {-1};
+        List<View> segments = new java.util.ArrayList<>();
+        Runnable say = () -> words.setText(item.says[Math.max(0, focused[0])]);
+        // The words: a choice of their own (Already Watched), or a caption that follows the thumbs.
+        android.graphics.drawable.GradientDrawable wordsBg = Tv.rowSurface(ctx, false, 0x00000000);
+        words.setBackground(wordsBg);
+        if (item.labelPicks) {
+            words.setFocusable(true);
+            words.setFocusableInTouchMode(true);
+            segments.add(words);
+            Tv.FocusPaint paint = f -> {
+                wordsBg.setColor(Tv.blend(0x00FFFFFF, Tv.FOCUS_FILL, f));
+                words.setTextColor(Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f));
+            };
+            paint.apply(0f);
+            words.setOnFocusChangeListener((v, has) -> {
+                if (has) focused[0] = 0;
+                say.run();
+                Tv.focus(words, has, paint);
+            });
+        } else {
+            words.setTextColor(Tv.Type.LABEL.color);
+        }
+        int size = Tv.dp(ctx, 34), pad = Tv.dp(ctx, 8);
+        for (int up = 1; up >= -1; up -= 2) {
+            int mark = up, index = up == 1 ? 1 : 2;
+            boolean chosen = item.mark == mark;
+            ImageView thumb = new ImageView(ctx);
+            thumb.setImageResource(mark == 1 ? (chosen ? R.drawable.ic_thumb_up_filled : R.drawable.ic_thumb_up)
+                    : (chosen ? R.drawable.ic_thumb_down_filled : R.drawable.ic_thumb_down));
+            thumb.setPadding(pad, pad, pad, pad);
+            thumb.setFocusable(true);
+            thumb.setFocusableInTouchMode(true);
+            thumb.setContentDescription(item.says[index] + (chosen ? ", chosen" : ""));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            thumb.setBackground(bg);
+            Tv.FocusPaint paint = f -> {
+                bg.setColor(Tv.blend(0x00FFFFFF, Tv.FOCUS_FILL, f));
+                thumb.setColorFilter(Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f));
+            };
+            paint.apply(0f);
+            thumb.setOnFocusChangeListener((v, has) -> {
+                if (has) focused[0] = index;
+                else if (focused[0] == index) focused[0] = -1;
+                say.run();
+                if (!item.labelPicks) words.setTextColor(has ? 0xFFFFFFFF : Tv.Type.LABEL.color);
+                Tv.focus(thumb, has, paint);
+            });
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(size, size);
+            tp.leftMargin = Tv.dp(ctx, 4);
+            row.addView(thumb, tp);
+            segments.add(thumb);
+        }
+        for (View seg : segments) {
+            seg.setOnClickListener(v -> {
+                int choice = v == words ? 0 : segments.indexOf(v) == segments.size() - 2 ? 1 : -1;
+                dismiss();
+                item.pick.accept(choice);
+            });
+            seg.setOnKeyListener((v, k, e) -> {
+                int at = segments.indexOf(v);
+                if (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    int to = at + (k == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                    if (e.getAction() == KeyEvent.ACTION_DOWN && to >= 0 && to < segments.size())
+                        segments.get(to).requestFocus();
+                    return true;
+                }
+                int index = panel.indexOfChild(row);
+                if (k == KeyEvent.KEYCODE_DPAD_UP && index <= 1) return true;
+                return k == KeyEvent.KEYCODE_DPAD_DOWN && index == panel.getChildCount() - 1;
+            });
+        }
         LinearLayout.LayoutParams lp =
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Tv.dp(ctx, 36));
         lp.topMargin = Tv.dp(ctx, 2);

@@ -694,9 +694,7 @@ public final class HistoryActivity extends Activity {
             List<TvMenu.Item> choices = new ArrayList<>();
             // Rate the show or film, not the one viewing; YouTube and app time have nothing to rate.
             if (WatchShelf.SHOW.equals(c.kind) || WatchShelf.FILM.equals(c.kind))
-                choices.addAll(Taste.items(this, c.title, null, null, "watch_history", said -> {
-                    if (said != null) toast.flash(said);
-                }));
+                choices.add(Taste.rate(this, c.title, null, null, "watch_history", toast::flash));
             choices.add(new TvMenu.Item("Remove from Watch History", () -> remove(e, c, row, items)));
             // The show's name too: Like rates the show, Remove takes off this one viewing.
             String one = WatchShelf.entryName(e);

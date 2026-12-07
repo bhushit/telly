@@ -104,7 +104,7 @@ Borrowed from the Apple TV app's Search ([reference](design/reference/README.md#
 
 ## Continue Watching
 
-Entries come from the apps (Android's Watch Next), and only the app that wrote an entry can delete it. They're ordered by when they were last watched, in progress and next episodes together, as in Apple's Up Next. Hulu writes times in seconds rather than milliseconds; Telly corrects that. Holding OK on a card opens *Resume in {app}*, *Like*, *Dislike* and *Remove from Continue Watching*. Removing hides the entry on Home, like Apple TV's "Remove from Up Next" (`HiddenWatch`). It returns by itself when the viewer watches it again or the app moves on to another episode. Settings → *Removed from Continue Watching · Show again* brings everything back; the row appears only while something is hidden.
+Entries come from the apps (Android's Watch Next), and only the app that wrote an entry can delete it. They're ordered by when they were last watched, in progress and next episodes together, as in Apple's Up Next. Hulu writes times in seconds rather than milliseconds; Telly corrects that. Holding OK on a card opens *Resume in {app}*, the thumbs and *Remove from Continue Watching*. Removing hides the entry on Home, like Apple TV's "Remove from Up Next" (`HiddenWatch`). It returns by itself when the viewer watches it again or the app moves on to another episode. Settings → *Removed from Continue Watching · Show again* brings everything back; the row appears only while something is hidden.
 
 ## Watch Later
 
@@ -113,7 +113,7 @@ One row for everything the household meant to watch: titles bookmarked in the he
 - The first card is **Pick Tonight**: one white star on a royal purple gradient (`Tv.pickSurface`), nothing else. Like any card, its name and "Watch trailers" show beneath it when focused.
 - Rows run to the screen's left edge, and nothing clips a focused card, so the first card grows without being cut and cards scrolled past show at the edge. Faces still start at the inset.
 - OK opens Pick Tonight on that title: its trailer plays first, with the menu set to *Watch Later* so the rest of the row comes up next (decided 2026-12-06; it used to bring the title into the hero). A title with no trailer still comes into the hero with its reason, "From a clip you saved", as the badge. A title none of our services carries shows **Rent or Buy**, which opens Google TV search for it.
-- Clip titles swap the bookmark for **⋯**: *Your Saved Clip* (or *Your Saved Recap*) opens the clip in the YouTube app as a reminder; *Remove from Watch Later* hides it on this TV. Holding OK on a card opens the same menu, with *Watch* and *Trailer* first. Every title's menu also has *Like* and *Dislike* (see "Like and Dislike").
+- Clip titles swap the bookmark for **⋯**: *Your Saved Clip* (or *Your Saved Recap*) opens the clip in the YouTube app as a reminder; *Remove from Watch Later* hides it on this TV. Holding OK on a card opens the same menu, with *Watch* and *Trailer* first. Every title's menu also has the thumbs, with *Already Watched* until we've watched it (see "Like and Dislike").
 - *Your Saved Reel* opens Instagram’s player centred on black. Size the player for the full portrait frame and leave `REEL_CHROME` (80 dp) for Instagram’s player controls and attribution. OK pauses or plays. If the embed is unavailable, centre the original post’s 144 dp QR code (`REEL_QR`) with the title and scan instructions.
 - The official trailer is the preview; the saved clip only plays when asked for.
 - The focused card always sits wholly inside the side margins as the row scrolls.
@@ -138,8 +138,7 @@ A screen for choosing what to watch: trailers play one after another, as in the 
 - **Up Next** adds the next dozen cards as focus nears the end of the row, so the whole list can be browsed without loading every image at once.
 - **Activity log.** Pick Tonight and the hero's bookmark write what we do to `files/signals.jsonl` (`Signals`): trailers shown, finished, skipped or stopped (with how far and how long), saved, removed, not interested, more like this, liked, disliked, unrated and opened, each with the title, kind, genres, service, source and the menus' choices. It stays on the TV; the DUMP broadcast prints a summary.
 - **Popular titles** come from TMDB's most popular movies and shows streaming on our services in the US (`Discovery.refreshPool`, about 80 titles with trailers, rebuilt in the background at most daily). They're labelled *Popular* with the rising-line mark. Trailers whose uploaders block embedding are dropped as soon as they fail.
-- **Actions:** **Watch** (opens the title in its app), the bookmark, Next, and **⋯**, which opens a menu (`TvMenu`) with *Like*, *Dislike*, *More Like This*, *Already Watched* and *Not Interested*.
-  - *Like* and *Dislike* only record our taste (see "Like and Dislike"); the trailer keeps playing. Hiding a title is still *Not Interested*'s job.
+- **Actions:** **Watch** (opens the title in its app), the bookmark, Next, and **⋯**, which opens a menu (`TvMenu`) with *More Like This*, *Already Watched* (with its thumbs) and *Not Interested*; a title we've already watched gets the thumbs on their own first (see "Like and Dislike").
   - *More Like This* finds up to five similar titles (TMDB recommendations) that are on our apps and have trailers, and puts them right after the current one, labelled "★ Like {title}".
   - *Already Watched* does what *Not Interested* does, but is remembered (and logged) as seen rather than unwanted: the start of a rewatch list.
   - Both can be undone in Settings → *Hidden from Pick Tonight · Show again* (the row appears only while something is hidden). Titles come back to Pick Tonight; those that also left Watch Later stay off it.
@@ -163,7 +162,13 @@ What this TV has watched, from the watch history Telly keeps (`History`, `Viewin
 
 ## Like and Dislike
 
-Our taste, one mark per title, for Personal picks to use later (`Taste`). *Like* and *Dislike* are two ticked rows in the menu for a title: Pick Tonight's **⋯**, the hero's and Watch Later's menu, Continue Watching (hold OK) and each viewing in Watch History's sheet (shows and films only; the menu's heading names the show, since the mark rates the show, not the episode). Choosing the ticked one clears it. A toast says "Liked {title}", "Disliked {title}" or "Cleared your rating". Titles match by name across screens, so a show liked in one place is ticked everywhere. A mark never hides anything (decided 2026-12-06: Not Interested stays separate). Each change is logged to `signals.jsonl`.
+Our opinion of a show or film we've watched, one mark per title, for Personal picks (`Taste`). A rating is about the title itself, never the pick or its trailer (decided 2026-12-06): reacting to a trailer is Save, More Like This and Not Interested.
+
+- **One row, two thumbs** (`TvMenu.Item.thumbs`, icons `ic_thumb_up`/`ic_thumb_down` and their `_filled` forms). Words on the left, the thumbs on the right; Left and Right move between them, Up and Down leave the row. The menu widens to 252 dp when it has a thumbs row. The title's mark is the filled thumb.
+- **Watched titles** (Continue Watching, Watch History's sheet, and Pick Tonight or Home when Watch History or Continue Watching already has the title): the thumbs stand alone. The words say what we thought ("Liked it", "Didn't like it", or "How was it?") in label grey, and turn white to say what the focused thumb does ("Liked it", "Didn't like it", or "Clear your like" on the filled one). Choosing the filled thumb clears it.
+- **Unwatched titles** (Pick Tonight's **⋯**, the hero's and Watch Later's menu): the thumbs come with **Already Watched**. The words are a choice of their own (seen, no opinion); focusing a thumb changes them to "Watched, liked it" or "Watched, didn't like it". Any of the three marks the title watched and takes it out of Pick Tonight and Watch Later, as Already Watched always has.
+- In Watch History the menu's heading names the show ("Trinity · S1 E3"), since the mark rates the show, not the episode. YouTube and app time have no thumbs.
+- A toast confirms: "Liked {title}", "Disliked {title}", "Cleared your rating", or "Marked {title} as watched · liked". Titles match by name, so a mark shows everywhere. A mark never hides anything; Not Interested stays separate. Each change is logged to `signals.jsonl`.
 
 ## The Telly Awards
 

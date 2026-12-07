@@ -399,8 +399,15 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         String reel = cinema.savedReel(p);
         if (!reel.isEmpty()) choices.add(new TvMenu.Item("Your Saved Reel", () ->
                 host.start(ReelActivity.intent(ctx, reel))));
-        choices.addAll(Taste.items(ctx, p.title, p.key, p, "home", said -> {
-            if (said != null) toast.flash(said);
+        // Thumbs alone once we've watched it (Watch History or Continue Watching); before that, with Already Watched.
+        if (Taste.watched(ctx, p.title) || inContinueWatching(p.title))
+            choices.add(Taste.rate(ctx, p.title, p.key, p, "home", toast::flash));
+        else choices.add(Taste.seen(ctx, p.title, p.key, p, "home", mark -> {
+            Signals.log(ctx, "already_watched", p, "home", null);
+            History.mark(ctx, p, "home");
+            PickerActivity.markWatched(ctx, p.key);
+            cinema.removeFromWatchLater(p);
+            toast.flash(Taste.seenSaid(p.title, mark));
         }));
         choices.add(new TvMenu.Item("Remove from Watch Later", () -> {
             cinema.removeFromWatchLater(p);
@@ -410,6 +417,12 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         menu.show(anchor, p.title, choices, () -> cinema.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS));
     }
 
+    private boolean inContinueWatching(String title) {
+        String want = PickerActivity.norm(title);
+        for (WatchItem w : items) if (w.title != null && PickerActivity.norm(w.title).equals(want)) return true;
+        return false;
+    }
+
     /** The menu for a Continue Watching card, opened by holding OK on it. */
     void showWatchMenu(View anchor, WatchItem item) {
         String app = AppsRepo.labelOf(ctx, item.pkg);
@@ -417,9 +430,7 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         choices.add(new TvMenu.Item((item.type == WatchItem.TYPE_CONTINUE ? "Resume in " : "Play in ") + app,
                 () -> launchWatchItem(item)));
         if (item.title != null && !item.title.isEmpty())
-            choices.addAll(Taste.items(ctx, item.title, null, null, "continue_watching", said -> {
-                if (said != null) toast.flash(said);
-            }));
+            choices.add(Taste.rate(ctx, item.title, null, null, "continue_watching", toast::flash));
         choices.add(new TvMenu.Item("Remove from Continue Watching", () -> {
             int at = items.indexOf(item);
             HiddenWatch.hide(ctx, item);

@@ -1,0 +1,7 @@
+<!-- Like and Dislike: a thumb down, filled when it's the title's mark. Drawn for Telly; white, tinted by the view. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:rotation="180" android:pivotX="12" android:pivotY="12">
+        <path android:pathData="M3,10.6 L7,10.6 L7,20.1 L3,20.1 Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineJoin="round" android:fillColor="#FFFFFFFF"/>
+        <path android:pathData="M7,10.6 L10.3,4.4 C10.7,3.6 11.7,3.4 12.4,3.9 C13,4.4 13.2,5.2 13,6 L12.2,9.6 L18.7,9.6 C20,9.6 21,10.8 20.7,12.1 L19.4,18.4 C19.2,19.4 18.3,20.1 17.3,20.1 L7,20.1 Z" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7" android:strokeLineJoin="round" android:fillColor="#FFFFFFFF"/>
+    </group>
+</vector>
