@@ -1123,39 +1123,49 @@ public final class HistoryActivity extends Activity {
             row.setFocusableInTouchMode(true);
             GradientDrawable bg = Tv.rowSurface(this, false, 0x00000000);
             row.setBackground(bg);
+            // Left: the season and when it aired and how long it is. Right: our rating, then a check when it's
+            // watched or "1 of 7" when we're partway. No bars or dots: a long show is mostly whole seasons.
+            LinearLayout words = new LinearLayout(this);
+            words.setOrientation(LinearLayout.VERTICAL);
+            row.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
             TextView name = Tv.text(this, Tv.Type.ROW);
             name.setText("Season " + season);
             name.setSingleLine(true);
-            row.addView(name, new LinearLayout.LayoutParams(dp(84), -2));
-            // A watched season is just a check; one we're partway through gets a bar and "1 of 7"; one we haven't
-            // started, nothing. Not a dot per episode, nor "All 24": a long show is mostly whole seasons.
+            words.addView(name);
+            TextView when = Tv.text(this, Tv.Type.DETAIL);
+            when.setText(TitleFacts.seasonLine(f, season, System.currentTimeMillis()));
+            when.setSingleLine(true);
+            when.setPadding(0, dp(3), 0, 0);
+            when.setVisibility(when.getText().length() == 0 ? View.GONE : View.VISIBLE);
+            words.addView(when);
             int[] states = TitleFacts.states(f, q.watched, season);
             int done = 0;
             for (int st : states) if (st == TitleFacts.DONE) done++;
             boolean all = states.length > 0 && done == states.length;
-            BarProgressView bar = new BarProgressView(this);
-            bar.setProgress(states.length == 0 ? 0f : (float) done / states.length);
-            bar.setVisibility(done > 0 && !all ? View.VISIBLE : View.INVISIBLE);
-            row.addView(bar, new LinearLayout.LayoutParams(0, dp(4), 1f));
+            int mark = Taste.of(this, q.c.title, season);
+            ImageView thumb = new ImageView(this);
+            thumb.setImageResource(mark == Taste.DISLIKE ? R.drawable.ic_thumb_down_filled : R.drawable.ic_thumb_up_filled);
+            thumb.setVisibility(mark == Taste.NONE ? View.GONE : View.VISIBLE);
+            thumb.setContentDescription(mark == Taste.LIKE ? "Liked" : mark == Taste.DISLIKE ? "Disliked" : null);
+            LinearLayout.LayoutParams ta = new LinearLayout.LayoutParams(dp(15), dp(15));
+            ta.rightMargin = dp(12);
+            row.addView(thumb, ta);
             TextView count = Tv.text(this, Tv.Type.DETAIL);
             count.setText(done > 0 && !all ? done + " of " + states.length : "");
-            count.setGravity(Gravity.END);
-            LinearLayout.LayoutParams ca = new LinearLayout.LayoutParams(dp(48), -2);
-            ca.leftMargin = dp(10);
-            row.addView(count, ca);
+            count.setVisibility(done > 0 && !all ? View.VISIBLE : View.GONE);
+            row.addView(count, new LinearLayout.LayoutParams(-2, -2));
             ImageView check = new ImageView(this);
             check.setImageResource(R.drawable.ic_check);
-            check.setVisibility(all ? View.VISIBLE : View.INVISIBLE);
+            check.setVisibility(all ? View.VISIBLE : View.GONE);
             check.setContentDescription(all ? "Watched" : null);
-            LinearLayout.LayoutParams ka = new LinearLayout.LayoutParams(dp(16), dp(16));
-            ka.leftMargin = dp(6);
-            row.addView(check, ka);
+            row.addView(check, new LinearLayout.LayoutParams(dp(16), dp(16)));
             Tv.FocusPaint paint = fr -> {
                 bg.setColor(Tv.blend(0x00FFFFFF, Tv.FOCUS_FILL, fr));
                 name.setTextColor(Tv.blend(Tv.Type.ROW.color, Tv.FOCUS_INK, fr));
+                when.setTextColor(Tv.blend(Tv.Type.DETAIL.color, Tv.FOCUS_INK, fr));
                 count.setTextColor(Tv.blend(Tv.Type.DETAIL.color, Tv.FOCUS_INK, fr));
                 int ink = Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, fr);
-                bar.setInk(ink);
+                thumb.setColorFilter(ink);
                 check.setColorFilter(ink);
             };
             paint.apply(0f);
@@ -1175,6 +1185,12 @@ public final class HistoryActivity extends Activity {
      */
     private void markMenu(Quick q, int season, View row) {
         List<TvMenu.Item> choices = new ArrayList<>();
+        String key = q.known == null || q.known.pick == null ? null : q.known.pick.key;
+        choices.add(Taste.rate(this, q.c.title, season, key, null, "watch_history", said -> {
+            toast.flash(said);
+            buildSeasons(q, season);
+            paintRating(q);
+        }));
         List<Integer> upTo = new ArrayList<>();
         for (int s : allSeasons(q)) if (s <= season && !allWatched(q, s)) upTo.add(s);
         if (!allWatched(q, season))
@@ -1183,10 +1199,6 @@ public final class HistoryActivity extends Activity {
             choices.add(new TvMenu.Item("Watched seasons 1–" + season, () -> mark(q, upTo, season)));
         if (TitleFacts.whole(q.watched, season))
             choices.add(new TvMenu.Item("Unmark season " + season, () -> unmark(q, season)));
-        if (choices.isEmpty()) {
-            toast.flash("Season " + season + " is all watched");
-            return;
-        }
         menu.show(row, q.c.title + " · Season " + season, choices, null);
     }
 

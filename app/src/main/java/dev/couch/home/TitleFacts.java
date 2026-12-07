@@ -29,6 +29,8 @@ final class TitleFacts {
 
     /** Episodes per season (specials left out), in order. */
     final TreeMap<Integer, Integer> seasons = new TreeMap<>();
+    /** When each season began airing (TMDB's "2015-09-24"), where known. */
+    final TreeMap<Integer, String> aired = new TreeMap<>();
     /** The latest episode out, and the next one announced (with its date), as {season, episode}; null if unknown. */
     int[] lastAired, nextAir;
     String nextDate = "", status = "";
@@ -41,6 +43,8 @@ final class TitleFacts {
             JSONObject s = list.optJSONObject(i);
             if (s == null || s.optInt("season_number") <= 0 || s.optInt("episode_count") <= 0) continue;
             f.seasons.put(s.optInt("season_number"), s.optInt("episode_count"));
+            String date = s.optString("air_date", "");
+            if (!s.isNull("air_date") && date.length() >= 4) f.aired.put(s.optInt("season_number"), date);
         }
         JSONObject last = tv.optJSONObject("last_episode_to_air"), next = tv.optJSONObject("next_episode_to_air");
         if (last != null) f.lastAired = new int[] {last.optInt("season_number"), last.optInt("episode_number")};
@@ -142,6 +146,25 @@ final class TitleFacts {
         if (eps != null) for (Map.Entry<Integer, Integer> x : eps.entrySet())
             if (x.getKey() >= 1 && x.getKey() <= count) out[x.getKey() - 1] = x.getValue();
         return out;
+    }
+
+    /** A season's line under its name: "2015 · 24 episodes", or "Coming 2027" for one not out yet. */
+    static String seasonLine(TitleFacts f, int season, long now) {
+        if (f == null) return "";
+        String date = f.aired.get(season);
+        Integer eps = f.seasons.get(season);
+        String count = eps == null ? "" : eps + (eps == 1 ? " episode" : " episodes");
+        if (date == null) return count;
+        boolean future = false;
+        try {
+            java.util.Date d = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(date);
+            future = d != null && d.getTime() > now;
+        } catch (Exception ignored) {
+            // Leave it as aired.
+        }
+        String year = date.substring(0, 4);
+        if (future) return "Coming " + year;
+        return count.isEmpty() ? year : year + " · " + count;
     }
 
     private static int compare(int[] a, int[] b) {

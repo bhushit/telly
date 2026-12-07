@@ -76,6 +76,14 @@ public class TitleFactsTest {
         assertEquals("Next: S2 E1", n.line);
     }
 
+    @Test public void seasonLineSaysWhenAndHowLong() throws Exception {
+        TitleFacts f = show("{\"seasons\":[{\"season_number\":1,\"episode_count\":24,\"air_date\":\"2015-09-24\"},"
+                + "{\"season_number\":2,\"episode_count\":8,\"air_date\":\"2027-03-01\"}]}");
+        assertEquals("2015 · 24 episodes", TitleFacts.seasonLine(f, 1, NOW));
+        assertEquals("Coming 2027", TitleFacts.seasonLine(f, 2, NOW));
+        assertEquals("", TitleFacts.seasonLine(null, 1, NOW));
+    }
+
     @Test public void noEpisodesNothingToSay() {
         assertNull(TitleFacts.next(null, TitleFacts.watched(new ArrayList<>()), "", NOW));
     }
