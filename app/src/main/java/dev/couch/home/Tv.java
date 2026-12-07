@@ -50,6 +50,8 @@ final class Tv {
     static final int PREVIEW = 496, PREVIEW_COPY = 320;
     /** A side sheet listing a card's items, such as Watch History's viewings of one show. */
     static final int SHEET = 380;
+    /** A title logo on a Telly Awards card: bigger than the hero's, since it's the card's one subject. */
+    static final int STORY_LOGO_W = 360, STORY_LOGO_H = 110;
 
     /** Face width when {@code count} faces exactly span the column between the insets. */
     static int faceWidth(int screenWidthDp, int count) {
@@ -67,6 +69,10 @@ final class Tv {
         PAGE(26, R.font.inter_display_bold, 0xFFFFFFFF),
         /** Typeset title when there is no title logo. */
         TITLE(30, R.font.inter_display_bold, 0xFFFFFFFF),
+        /** A host's line on a Telly Awards card, in the awards lettering: "17 hours on the sofa." */
+        LINE(44, R.font.limelight, 0xFFFFFFFF),
+        /** The sentence beneath a host's line: what it means, warmly. */
+        ASIDE(17, R.font.inter_medium, 0xD9FFFFFF),
         /** A letter on the Search keyboard. */
         KEY(17, R.font.inter_medium, 0xEBFFFFFF),
         /** Section header such as "Continue Watching". */

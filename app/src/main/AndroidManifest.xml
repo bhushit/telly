@@ -49,6 +49,8 @@
         <activity android:name=".PickerActivity" android:theme="@style/Theme.Couch.Trailer" android:exported="true" android:permission="android.permission.DUMP" />
         <!-- Watch History, from Apps → Telly. Exported only to adb (DUMP) so it can be opened directly for testing. -->
         <activity android:name=".HistoryActivity" android:theme="@style/Theme.Couch" android:exported="true" android:permission="android.permission.DUMP" />
+        <!-- The Telly Awards, from the month's first card in Watch History; exported to adb (DUMP) for testing. -->
+        <activity android:name=".MonthActivity" android:theme="@style/Theme.Couch" android:exported="true" android:permission="android.permission.DUMP" />
         <activity android:name=".ReelActivity" android:theme="@style/Theme.Couch.Trailer" android:exported="false" />
         <activity
             android:name=".HomeActivity"

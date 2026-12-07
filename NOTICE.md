@@ -13,6 +13,7 @@ Telly's own code, documentation and Telly character art are under the [MIT licen
 
 - **The Metropolitan Museum of Art.** The paintings on the ambient screen (`app/src/main/assets/met/`) are from The Met's [Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access) collection, released into the public domain under CC0. Each work's title, artist and date are in `met.json` and shown on screen.
 - **Inter** by Rasmus Andersson, under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/inter.txt`).
+- **Limelight** by Sorkin Type Co, under the SIL Open Font License 1.1 (`app/src/main/assets/licenses/limelight.txt`). Used for The Telly Awards wordmark and award names.
 - **Telly**, the character, was generated for this project with OpenAI's GPT Image 2 from our own descriptions. Its style was inspired by Y2K-era translucent electronics and the 3D icon style on agentcard.com; none of their artwork was used. See [`design/telly/`](design/telly/README.md).
 
 ## Trademarks

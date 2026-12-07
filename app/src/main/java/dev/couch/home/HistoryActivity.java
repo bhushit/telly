@@ -191,6 +191,7 @@ public final class HistoryActivity extends Activity {
             cards.setClipChildren(false);
             cards.setClipToPadding(false);
             cards.setPadding(dp(Tv.INSET - Tv.RING), dp(Tv.LIFT), dp(Tv.INSET), dp(Tv.LIFT));
+            if (m.playedMs > 0) cards.addView(monthCard(m, block, thisYear));
             for (WatchShelf.Card c : m.cards) {
                 View card = card(c, block, now);
                 cards.addView(card);
@@ -406,6 +407,71 @@ public final class HistoryActivity extends Activity {
         small.recycle();
         if (n == 0) return 0xFF273443;
         return android.graphics.Color.rgb((int) (r / n), (int) (g / n), (int) (b / n));
+    }
+
+    /**
+     * The month's first card, The Telly Awards: a small curtained stage, opening the month's awards night
+     * (MonthActivity). Like Pick Tonight's card on Home, it's a door rather than a title.
+     */
+    private View monthCard(WatchShelf.Month m, LinearLayout block, int thisYear) {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setClipChildren(false);
+        Tiles.Ring ring = Tiles.ring(this);
+        ring.lift = 1.08f;
+        // A little stage: the awards' curtain and valance, Telly, and the gold lettering.
+        RoundFrame face = new RoundFrame(this, dp(Tv.CORNER), Curtain.BODY, 0, 0);
+        face.addView(new Curtain(this, true, 22), new FrameLayout.LayoutParams(-1, -1));
+        face.addView(new Curtain.Valance(this), new FrameLayout.LayoutParams(-1, dp(26), Gravity.TOP));
+        LinearLayout inner = new LinearLayout(this);
+        inner.setOrientation(LinearLayout.VERTICAL);
+        inner.setGravity(Gravity.CENTER);
+        ImageView mark = new ImageView(this);
+        mark.setImageResource(R.drawable.telly);
+        inner.addView(mark, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        TextView the = Curtain.gold(this, "THE TELLY", 12, .12f);
+        the.setPadding(0, dp(10), 0, dp(2));
+        inner.addView(the);
+        inner.addView(Curtain.gold(this, "AWARDS", 18, .1f));
+        TextView month = Curtain.gold(this, new java.text.DateFormatSymbols(Locale.US).getMonths()[m.month]
+                .toUpperCase(Locale.US), 10, .3f);
+        month.setPadding(0, dp(8), 0, 0);
+        inner.addView(month);
+        face.addView(inner, new FrameLayout.LayoutParams(-1, -1));
+        ring.addView(face, new FrameLayout.LayoutParams(dp(Tv.POSTER), dp(Tv.POSTER * 3 / 2)));
+        col.addView(ring, new LinearLayout.LayoutParams(-2, -2));
+
+        LinearLayout caption = new LinearLayout(this);
+        caption.setOrientation(LinearLayout.VERTICAL);
+        caption.setPadding(dp(Tv.RING), dp(Tv.CAPTION_GAP), 0, 0);
+        TextView name = Tv.text(this, Tv.Type.CARD_TITLE);
+        name.setText("The Telly Awards");
+        caption.addView(name);
+        TextView detail = Tv.text(this, Tv.Type.DETAIL);
+        detail.setText(m.label(thisYear) + " · " + WatchShelf.duration(m.playedMs));
+        detail.setPadding(0, dp(5), 0, 0);
+        caption.addView(detail);
+        caption.setAlpha(0f);
+        int wide = 2 * Tv.POSTER;
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(wide), -2);
+        cp.rightMargin = -dp(wide - Tv.POSTER - 2 * Tv.RING);
+        col.addView(caption, cp);
+
+        ring.setContentDescription("The Telly Awards, " + m.label(thisYear));
+        ring.setOnFocusChangeListener((v, has) -> {
+            Tiles.lift(ring, has);
+            if (has) onCardFocus(block);
+            if (caption.isAttachedToWindow() && Tv.motion())
+                caption.animate().alpha(has ? 1f : 0f).setDuration(Tv.QUICK + 40).start();
+            else caption.setAlpha(has ? 1f : 0f);
+        });
+        ring.setOnClickListener(v -> startActivity(MonthActivity.intent(this, m.year, m.month)));
+        ring.setOnKeyListener(this::rowKey);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+        lp.rightMargin = dp(Tv.GAP - 2 * Tv.RING);
+        col.setLayoutParams(lp);
+        col.setTag("month");
+        return col;
     }
 
     private static View ringOf(View card) {
