@@ -74,6 +74,7 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
             return;
         }
         final int request = ++launchRequest;
+        History.launched(this, pick, "home");
         io.execute(() -> {
             String link = "";
             try { link = Discovery.resolveLink(this, pick); }

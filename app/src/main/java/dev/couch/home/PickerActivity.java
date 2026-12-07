@@ -116,6 +116,8 @@ public final class PickerActivity extends Activity {
     private Source source = Source.EVERYTHING;
     /** A Watch Later title to play first (opened from its card on Home), until the first fill places it. */
     private String startKey;
+    /** A title (from Watch History) whose look-alikes to play, once, after the first fill. */
+    private String likeKey;
     private Kind kind = Kind.BOTH;
     /** Popular titles on our services (Discovery.pool), behind New & Popular and Everything. */
     private List<Discovery.Pick> pool = new ArrayList<>();
@@ -138,6 +140,7 @@ public final class PickerActivity extends Activity {
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         startKey = getIntent().getStringExtra(EXTRA_START);
+        likeKey = getIntent().getStringExtra(EXTRA_LIKE);
         if (startKey != null) source = Source.LATER;
         saved = new ArrayList<>(Discovery.stored(this, "saved"));
         shuffled = prefs().getBoolean("shuffle", true);
@@ -157,6 +160,8 @@ public final class PickerActivity extends Activity {
                 started.addAll(names);
                 pool = stored;
                 fill();
+                if (likeKey != null) likeFromElsewhere(likeKey);
+                likeKey = null;
                 refreshPool();
             });
         });
@@ -183,7 +188,32 @@ public final class PickerActivity extends Activity {
         return getSharedPreferences("picker", MODE_PRIVATE);
     }
 
-    private static final String EXTRA_START = "start";
+    private static final String EXTRA_START = "start", EXTRA_LIKE = "like";
+
+    /** Pick Tonight playing trailers of titles like this one (More Like This in Watch History). */
+    static Intent like(android.content.Context ctx, String key) {
+        return new Intent(ctx, PickerActivity.class).putExtra(EXTRA_LIKE, key);
+    }
+
+    /** Looks the title up, then brings its look-alikes in and plays the first. */
+    private void likeFromElsewhere(String key) {
+        io.execute(() -> {
+            Discovery.Pick p = null;
+            try {
+                java.util.Set<String> installed = new java.util.HashSet<>();
+                for (AppsRepo.App a : AppsRepo.load(this)) installed.add(a.pkg);
+                p = Discovery.details(key, installed);
+            } catch (Exception e) {
+                Log.i(TAG, "No details for " + key + ": " + e.getClass().getSimpleName());
+            }
+            Discovery.Pick found = p;
+            main.post(() -> {
+                if (isDestroyed()) return;
+                if (found == null) toast.flash("Couldn't find titles like that");
+                else moreLike(found, true);
+            });
+        });
+    }
 
     /** Pick Tonight showing Watch Later, starting with this title's trailer. */
     static Intent startingWith(android.content.Context ctx, String key) {
@@ -519,6 +549,11 @@ public final class PickerActivity extends Activity {
 
     /** More like this: up to five similar titles on our apps, with trailers, play next. */
     private void moreLike(Discovery.Pick p) {
+        moreLike(p, false);
+    }
+
+    /** With {@code playNow}, the first look-alike starts playing (opened from Watch History for just this). */
+    private void moreLike(Discovery.Pick p, boolean playNow) {
         signal("more_like_this", p);
         toast.flash("Finding titles like " + p.title + "…");
         io.execute(() -> {
@@ -563,6 +598,7 @@ public final class PickerActivity extends Activity {
                     }
                     likeOf.put(d.key, p.title);
                 }
+                insert = Math.min(insert, queue.size() - 1);
                 queue.addAll(insert + 1, adding);
                 if (preload != null) {
                     preload.destroy();
@@ -571,6 +607,10 @@ public final class PickerActivity extends Activity {
                 if (playing != null && playing.shown && queue.size() > 1)
                     preload = new Slot(queue.get((at + 1) % queue.size()));
                 renderUpNext();
+                if (playNow) {
+                    show(insert + 1);
+                    toast.flash("Titles like " + p.title);
+                } else
                         toast.flash(adding.size() + (adding.size() == 1 ? " title" : " titles") + " like " + p.title + " up next");
             });
         });
@@ -1234,6 +1274,7 @@ public final class PickerActivity extends Activity {
     private void watch(Discovery.Pick p) {
         if (p == null) return;
         signal("opened", p);
+        History.launched(this, p, "pick_tonight");
         if (p.service == null) {
             start(HomeActivity.whereToWatch(this, p));
             return;

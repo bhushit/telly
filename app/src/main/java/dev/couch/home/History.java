@@ -189,6 +189,11 @@ final class History implements Viewing.Sink {
         if (s.rolledIntoNext()) put(o, "rolled_on", true);
         putNamed(o, n);
         if (Viewing.notEmpty(s.mediaId)) put(o, "media_id", s.mediaId);
+        JSONObject from = launchFor(s, n);
+        if (from != null) {
+            put(o, "from", from.optString("source"));
+            if (from.has("key")) put(o, "from_key", from.optString("key"));
+        }
         if (backfill) put(o, "backfill", true);
         append(o);
 
@@ -220,6 +225,60 @@ final class History implements Viewing.Sink {
             }
         }
         run.clear();
+    }
+
+    // ---- Where a viewing came from ----
+
+    /** A viewing that starts this soon after Telly opened its app counts as opened from Telly. */
+    private static final long LAUNCH_WINDOW_MS = 10 * 60_000;
+    private static final int LAUNCHES_KEPT = 100;
+
+    /**
+     * Telly opened a title in its app (from Pick Tonight, or Home's hero): remembered for a while, so the viewing that
+     * follows can say where it came from. Kept in a short list rather than only the latest, so a rebuild can match too.
+     */
+    static void launched(Context ctx, Discovery.Pick p, String source) {
+        if (p == null || p.service == null) return;
+        android.content.SharedPreferences prefs = ctx.getSharedPreferences("launches", Context.MODE_PRIVATE);
+        synchronized (History.class) {
+            org.json.JSONArray list;
+            try {
+                list = new org.json.JSONArray(prefs.getString("list", "[]"));
+            } catch (JSONException e) {
+                list = new org.json.JSONArray();
+            }
+            list.put(Signals.with("t", System.currentTimeMillis(), "pkg", p.service.pkg, "title", p.title,
+                    "key", p.key, "source", source));
+            org.json.JSONArray kept = new org.json.JSONArray();
+            for (int i = Math.max(0, list.length() - LAUNCHES_KEPT); i < list.length(); i++) kept.put(list.opt(i));
+            prefs.edit().putString("list", kept.toString()).apply();
+        }
+    }
+
+    /**
+     * The launch a viewing followed: the latest one in the same app shortly before the run of episodes it belongs to
+     * began (so a binge carries it), whose title matches when the app named one. Null when it wasn't opened from Telly.
+     */
+    private JSONObject launchFor(Viewing.Session s, Viewing.Named n) {
+        Viewing.Session first = s;
+        while (first.prev != null) first = first.prev;
+        org.json.JSONArray list;
+        try {
+            list = new org.json.JSONArray(ctx.getSharedPreferences("launches", Context.MODE_PRIVATE)
+                    .getString("list", "[]"));
+        } catch (JSONException e) {
+            return null;
+        }
+        for (int i = list.length() - 1; i >= 0; i--) {
+            JSONObject l = list.optJSONObject(i);
+            if (l == null || !s.pkg.equals(l.optString("pkg"))) continue;
+            long gap = first.start - l.optLong("t");
+            if (gap < -30_000 || gap > LAUNCH_WINDOW_MS) continue;
+            if (n.title != null && !PickerActivity.norm(n.title).equals(PickerActivity.norm(l.optString("title"))))
+                continue;
+            return l;
+        }
+        return null;
     }
 
     private static void putNamed(JSONObject o, Viewing.Named n) {
