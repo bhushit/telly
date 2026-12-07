@@ -804,6 +804,18 @@ public final class HistoryActivity extends Activity {
             });
             q.likeRow = like.view;
             q.items.addView(like.view);
+            // Last: take the card off Watch History (it was wrong, or we'd rather not keep it). One viewing at a time
+            // lives in the progress page's list.
+            int n = c.entries.size();
+            SheetRow gone = sheetRow("Remove from Watch History",
+                    (n == 1 ? "1 viewing" : n + " viewings") + " in " + monthName(c), q.items);
+            gone.view.setOnClickListener(v -> {
+                List<TvMenu.Item> choices = new ArrayList<>();
+                choices.add(new TvMenu.Item(n == 1 ? "Remove 1 viewing" : "Remove " + n + " viewings", () -> removeCard(c)));
+                choices.add(new TvMenu.Item("Keep", () -> {}));
+                menu.show(gone.view, c.title + " · " + monthName(c), choices, null);
+            });
+            q.items.addView(gone.view);
         } else {
             // An app's card: its viewings, right here.
             q.items.addView(sectionLabel("Viewings"));
@@ -1648,6 +1660,19 @@ public final class HistoryActivity extends Activity {
             menu.show(r.view, r.name.getText().toString(), choices, null);
         });
         return r.view;
+    }
+
+    private String monthName(WatchShelf.Card c) {
+        return new java.text.DateFormatSymbols(Locale.US).getMonths()[monthOf(c)];
+    }
+
+    /** Takes all of a card's viewings out of the history, closes the panel and rebuilds the page once it's written. */
+    private void removeCard(WatchShelf.Card c) {
+        List<JSONObject> all = new ArrayList<>(c.entries);
+        for (int i = 0; i < all.size(); i++)
+            History.remove(this, all.get(i).optString("id"), i == all.size() - 1 ? this::reloadWhenWritten : null);
+        toast.flash("Removed " + c.title + " from Watch History");
+        closeSheet();
     }
 
     /** Takes a wrong entry out: off the list now, out of the history for good, and the page rebuilt behind. */
