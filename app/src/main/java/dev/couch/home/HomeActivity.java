@@ -159,7 +159,15 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
         String name = intent.getStringExtra("name");
         if (id <= 0 || name == null) return;
         String photo = intent.getStringExtra("photo");
-        main.post(() -> screen.searchPerson(id, name, photo == null || photo.isEmpty() ? null : photo));
+        // Opened from a card's panel in Watch History: Back goes there again, with the panel open.
+        Intent back = null;
+        String card = intent.getStringExtra("back_card");
+        if (card != null)
+            back = new Intent(this, HistoryActivity.class).putExtra("open_card", card)
+                    .putExtra("open_year", intent.getIntExtra("back_year", 0))
+                    .putExtra("open_month", intent.getIntExtra("back_month", 0));
+        Intent backTo = back;
+        main.post(() -> screen.searchPerson(id, name, photo == null || photo.isEmpty() ? null : photo, backTo));
     }
 
     /** Debug builds only: `am start ... --es show settings|apps|home` opens a screen without pressing keys. */

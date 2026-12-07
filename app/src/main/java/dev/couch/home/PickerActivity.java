@@ -607,7 +607,9 @@ public final class PickerActivity extends Activity {
                 if (playing != null && playing.shown && queue.size() > 1)
                     preload = new Slot(queue.get((at + 1) % queue.size()));
                 renderUpNext();
-                if (playNow) {
+                if (playNow && adding.isEmpty()) {
+                    toast.flash("Nothing new like " + p.title + " on your apps");
+                } else if (playNow) {
                     show(insert + 1);
                     toast.flash("Titles like " + p.title);
                 } else

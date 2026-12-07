@@ -45,7 +45,6 @@ public class TitleFactsTest {
         TitleFacts.Next n = TitleFacts.next(show(TWO_SEASONS), TitleFacts.watched(List.of(ep(1, 8, true))), "Netflix", NOW);
         assertEquals("Next: S2 E1", n.line);
         assertEquals("Season 2 is out · Netflix", n.detail);
-        assertEquals(Arrays.asList(1, 2), TitleFacts.seasonsToShow(TitleFacts.watched(List.of(ep(1, 8, true))), n));
     }
 
     @Test public void caughtUpWaitsForTheAnnouncedEpisode() throws Exception {
@@ -82,6 +81,14 @@ public class TitleFactsTest {
         assertEquals("2015 · 24 episodes", TitleFacts.seasonLine(f, 1, NOW));
         assertEquals("Coming 2027", TitleFacts.seasonLine(f, 2, NOW));
         assertEquals("", TitleFacts.seasonLine(null, 1, NOW));
+    }
+
+    @Test public void markingAnAiringSeasonLeavesWhatsToCome() throws Exception {
+        // Season 2 has 10 episodes, 4 out so far.
+        TreeMap<Integer, TreeMap<Integer, Integer>> w = TitleFacts.watched(Arrays.asList(marked(2)));
+        assertArrayEquals(new int[] {2, 2, 2, 2, 0, 0, 0, 0, 0, 0}, TitleFacts.states(show(TWO_SEASONS), w, 2));
+        assertEquals("S2 E5 arrives Dec 11", TitleFacts.next(show(TWO_SEASONS), w, "Netflix", NOW).line);
+        assertEquals(0, TitleFacts.outSoFar(show(TWO_SEASONS), 3, 10));
     }
 
     @Test public void noEpisodesNothingToSay() {

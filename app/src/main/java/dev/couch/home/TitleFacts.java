@@ -100,7 +100,7 @@ final class TitleFacts {
         if (watched.isEmpty()) return null;
         int s = watched.lastKey(), e = watched.get(s).lastKey();
         boolean whole = whole(watched, s);
-        if (whole) e = f != null && f.seasons.containsKey(s) ? f.seasons.get(s) : Math.max(e, 1);
+        if (whole) e = f != null && f.seasons.containsKey(s) ? outSoFar(f, s, f.seasons.get(s)) : Math.max(e, 1);
         String on = app == null || app.isEmpty() ? "" : "On " + app;
         if (!whole && watched.get(s).get(e) != DONE) return new Next("Finish S" + s + " E" + e, on.isEmpty() ? "Partway through" : "Partway through · " + app, s, true);
         if (f == null) return null;
@@ -124,12 +124,15 @@ final class TitleFacts {
         return new Next("All caught up", "No new season announced yet", -1, false);
     }
 
-    /** The seasons the panel shows: the ones we watched, and the next one if it's out. */
-    static List<Integer> seasonsToShow(TreeMap<Integer, TreeMap<Integer, Integer>> watched, Next next) {
-        List<Integer> out = new ArrayList<>(watched.keySet());
-        if (next != null && next.out && next.season > 0 && !out.contains(next.season)) out.add(next.season);
-        java.util.Collections.sort(out);
-        return out;
+    /**
+     * How many of a season's {@code count} episodes are out: all of an earlier season, as far as the latest aired
+     * episode in the airing one, none of a later one. Unknown (no TMDB facts): all.
+     */
+    static int outSoFar(TitleFacts f, int season, int count) {
+        if (f == null || f.lastAired == null) return count;
+        if (season < f.lastAired[0]) return count;
+        if (season == f.lastAired[0]) return Math.min(count, f.lastAired[1]);
+        return 0;
     }
 
     /** One state per episode of a season, for the dots: TMDB's count, or as far as we got when it's unknown. */
@@ -140,7 +143,10 @@ final class TitleFacts {
         if (eps != null && !eps.isEmpty()) count = Math.max(count, ((TreeMap<Integer, Integer>) eps).lastKey());
         int[] out = new int[count];
         if (whole(watched, season)) {
-            java.util.Arrays.fill(out, DONE);
+            // A marked season is watched as far as it's out; episodes still to come stay open.
+            java.util.Arrays.fill(out, 0, outSoFar(f, season, count), DONE);
+            if (eps != null) for (Map.Entry<Integer, Integer> x : eps.entrySet())
+                if (x.getKey() >= 1 && x.getKey() <= count) out[x.getKey() - 1] = Math.max(out[x.getKey() - 1], x.getValue());
             return out;
         }
         if (eps != null) for (Map.Entry<Integer, Integer> x : eps.entrySet())

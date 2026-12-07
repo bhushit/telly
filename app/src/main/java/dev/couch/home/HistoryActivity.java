@@ -60,9 +60,17 @@ public final class HistoryActivity extends Activity {
     private final Map<String, List<ImageView>> waitingArt = new HashMap<>();
     /** The card to focus after the page is rebuilt (after a removal). */
     private String refocus;
+    /** Coming back from Search (a face in the panel): open this card's panel again once the page is built. */
+    private boolean reopen;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // Back from Search, opened on a face in a card's panel: return to that card with its panel open.
+        String back = getIntent().getStringExtra("open_card");
+        if (back != null) {
+            refocus = back + "@" + getIntent().getIntExtra("open_year", 0) + getIntent().getIntExtra("open_month", 0);
+            reopen = true;
+        }
         build();
         setContentView(stage);
         load();
@@ -125,7 +133,7 @@ public final class HistoryActivity extends Activity {
         titleRow.addView(title);
         titleRow.addView(new Space(this), new LinearLayout.LayoutParams(0, 0, 1f));
         TextView hint = Tv.text(this, Tv.Type.LABEL);
-        hint.setText("Press OK for each viewing");
+        hint.setText("Press OK for details");
         titleRow.addView(hint);
         column.addView(titleRow, new LinearLayout.LayoutParams(-1, -2));
 
@@ -152,9 +160,12 @@ public final class HistoryActivity extends Activity {
     /** Reads the history off the main thread, then lays out the months. */
     private void load() {
         io.execute(() -> {
-            List<WatchShelf.Month> found = WatchShelf.build(History.read(this), tz);
+            List<JSONObject> read = History.read(this);
+            List<WatchShelf.Month> found = WatchShelf.build(read, tz);
             main.post(() -> {
-                if (!isDestroyed()) show(found);
+                if (isDestroyed()) return;
+                history = read;
+                show(found);
             });
         });
     }
@@ -196,7 +207,14 @@ public final class HistoryActivity extends Activity {
             for (WatchShelf.Card c : m.cards) {
                 View card = card(c, block, now);
                 cards.addView(card);
-                if (refocus != null && refocus.equals(c.key + "@" + m.year + m.month)) focus = ringOf(card);
+                if (refocus != null && refocus.equals(c.key + "@" + m.year + m.month)) {
+                    focus = ringOf(card);
+                    if (reopen) {
+                        reopen = false;
+                        View at = focus;
+                        main.post(() -> openSheet(c, at, block));
+                    }
+                }
             }
             HorizontalScrollView h = new HorizontalScrollView(this) {
                 // Keep the focused card inside the side margins, with a poster's width spare on the right for its
@@ -552,25 +570,11 @@ public final class HistoryActivity extends Activity {
         }
     }
 
-    /** TMDB's poster for a title, or "" when it has none or can't be reached. */
+    /** TMDB's poster for a title (the same match the side panel uses), or "" when it has none or can't be reached. */
     private static String lookUp(String key) {
         int bar = key.indexOf('|');
-        String type = key.substring(0, bar), title = key.substring(bar + 1);
-        try {
-            JSONObject page = Discovery.tmdb("search/" + type + "?include_adult=false&language=en-US&page=1&query="
-                    + Uri.encode(title));
-            JSONArray results = page.optJSONArray("results");
-            for (int i = 0; results != null && i < results.length(); i++) {
-                JSONObject r = results.getJSONObject(i);
-                String media = r.optString("media_type", type);
-                if (!media.equals("tv") && !media.equals("movie")) continue;
-                if (!r.isNull("poster_path")) return Discovery.POSTER + r.getString("poster_path");
-            }
-        } catch (Exception e) {
-            Log.i(TAG, "No poster for " + title + ": " + e.getClass().getSimpleName());
-            return "";
-        }
-        return "";
+        TitleLookup.Match m = TitleLookup.match(key.substring(0, bar).equals("tv"), key.substring(bar + 1));
+        return m == null ? "" : m.poster;
     }
 
     /** TMDB's poster, or else the art the app gave us, or the title stays typeset. */
@@ -583,16 +587,6 @@ public final class HistoryActivity extends Activity {
     }
 
     // ---------------------------------------------------------------- the viewings behind a card
-
-    /** What TMDB told us about a title, by "tv|Title": its details as a Pick, a show's facts and its top cast. */
-    private static final class Known {
-        Discovery.Pick pick;
-        TitleFacts facts;
-        /** The top cast: TMDB person id, name, photo URL (or ""). */
-        final List<String[]> people = new ArrayList<>();
-    }
-
-    private static final Map<String, Known> KNOWN = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** One focusable row of the side panel, and the parts its focus repaints. */
     private static final class SheetRow {
@@ -607,8 +601,12 @@ public final class HistoryActivity extends Activity {
         WatchShelf.Card c;
         boolean show, film;
         java.util.TreeMap<Integer, java.util.TreeMap<Integer, Integer>> watched;
-        Known known;
+        TitleLookup.Details known;
         boolean asked;
+        /** Every entry for this title, across all months: progress and what's next come from these, not one month's. */
+        List<JSONObject> all;
+        View likeRow, backPage;
+        LinearLayout facesRow;
         ImageView poster, mark;
         TextView title, meta, where, next, story;
         LinearLayout buttons, items, viewingsList, faces, seasonsList;
@@ -622,29 +620,46 @@ public final class HistoryActivity extends Activity {
         ScrollView front, back;
     }
 
+    /** Everything History holds, as last read, for a title's whole story across months. */
+    private List<JSONObject> history = new ArrayList<>();
+
+    /** Every entry for a card's title, newest first. */
+    private List<JSONObject> allFor(WatchShelf.Card c) {
+        List<JSONObject> out = new ArrayList<>();
+        for (JSONObject e : history) if (c.key.equals(WatchShelf.cardKey(e))) out.add(e);
+        out.sort((x, y) -> Long.compare(WatchShelf.when(y), WatchShelf.when(x)));
+        return out;
+    }
+
     private Quick quick;
 
     /**
      * A side panel at the right: a quick look at one show or film, to glance at and move on. Its poster, title and
-     * facts, where it's on and where it came from; Watch (or Resume), its trailer and More Like This; what's next,
-     * the story and top cast; each season as a line of episode dots (OK rates it); and the viewings folded into one
-     * row that opens them. Built to take more later, like a detailed rating.
+     * facts, where it's on and where it came from; Resume and rating beside the poster; news, the story and the cast;
+     * Progress (the latest season's episodes, opening every season and the viewings); More Like This. An app's card
+     * just lists its viewings. Built to take more later, like a detailed rating.
      */
     private void openSheet(WatchShelf.Card c, View anchor, LinearLayout block) {
         if (sheet != null) return;
         root.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         sheet = new FrameLayout(this);
-        sheet.setBackgroundColor(0x59000000);
+        sheet.setBackgroundColor(Tv.SHEET_SCRIM);
         sheet.setClickable(true);
         Quick q = new Quick();
         quick = q;
         q.c = c;
         q.show = WatchShelf.SHOW.equals(c.kind);
         q.film = WatchShelf.FILM.equals(c.kind);
-        q.watched = TitleFacts.watched(c.entries);
+        q.all = allFor(c);
+        q.watched = TitleFacts.watched(q.all);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(Tv.panel(this, 18));
+        // Solid, so the page behind doesn't read through it.
+        GradientDrawable pbg = new GradientDrawable();
+        pbg.setCornerRadius(dp(18));
+        pbg.setColor(Tv.SHEET_FILL);
+        pbg.setStroke(Math.max(1, dp(.75f)), Tv.GLASS_EDGE);
+        panel.setBackground(pbg);
         panel.setElevation(dp(16));
         panel.setPadding(dp(18), dp(18), dp(18), dp(14));
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(dp(Tv.SHEET), -1, Gravity.END);
@@ -679,7 +694,7 @@ public final class HistoryActivity extends Activity {
             head.addView(q.poster, posterAt);
             // The poster the page already shows (TMDB's, or else the app's own art) until TMDB answers.
             String cached = art().getString(artKey(c), null);
-            if (cached == null || cached.isEmpty()) cached = latestWatch(c) == null ? "" : latestWatch(c).optString("poster", "");
+            if (cached == null || cached.isEmpty()) cached = latestWatch(q.all) == null ? "" : latestWatch(q.all).optString("poster", "");
             if (!cached.isEmpty()) ImageLoader.shared(this).into(q.poster, cached, dp(POSTER_W), null);
         }
         LinearLayout facts = new LinearLayout(this);
@@ -710,17 +725,18 @@ public final class HistoryActivity extends Activity {
         q.where = Tv.text(this, Tv.Type.DETAIL);
         q.where.setSingleLine(true);
         whereRow.addView(q.where);
-        JSONObject latest = latestWatch(c);
+        JSONObject latest = latestWatch(q.all);
         String app = latest == null ? "" : latest.optString("app", "");
         q.where.setText(app.isEmpty() ? "" : "Watched on " + app);
-        String from = cameFrom(c);
+        // An app's card is named after the app already.
+        if (!art) whereRow.setVisibility(View.GONE);
+        String from = cameFrom(q.all);
         if (from != null) line(facts, Tv.Type.DETAIL, 4).setText(from);
         // Before TMDB answers: what we know ourselves.
         q.meta.setText(localMeta(c));
         if (!art) q.meta.setVisibility(View.GONE);
 
-        // The buttons sit beside the poster, under the facts: the main one on its own line, then the trailer and More
-        // Like This.
+        // The buttons sit beside the poster, under the facts, in order of use: the main one, then rating the show.
         q.buttons = new LinearLayout(this);
         q.buttons.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams ba = new LinearLayout.LayoutParams(-1, -2);
@@ -732,7 +748,7 @@ public final class HistoryActivity extends Activity {
         View primary = pill(first, R.drawable.ic_play, primaryWords(q, null), () -> watch(q));
         q.primaryLabel = (TextView) primary.getTag();
         if (art) {
-            // Then rating, the next most likely thing to do with something we've watched.
+            // Then rating the whole show (or film); seasons are rated on the progress page.
             LinearLayout second = new LinearLayout(this);
             second.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams sa = new LinearLayout.LayoutParams(-1, dp(Tv.BUTTON));
@@ -755,48 +771,66 @@ public final class HistoryActivity extends Activity {
         q.story.setMaxLines(3);
         q.story.setSingleLine(false);
         q.story.setVisibility(View.GONE);
-        // The top cast as small faces; OK on one opens Search on their titles.
+        // The cast as small faces in a row that scrolls; OK on one opens Search on their titles.
+        HorizontalScrollView facesScroll = new HorizontalScrollView(this);
+        facesScroll.setHorizontalScrollBarEnabled(false);
+        facesScroll.setFocusable(false);
+        facesScroll.setVisibility(View.GONE);
         q.faces = new LinearLayout(this);
         q.faces.setOrientation(LinearLayout.HORIZONTAL);
-        q.faces.setVisibility(View.GONE);
+        facesScroll.addView(q.faces);
         LinearLayout.LayoutParams fa = new LinearLayout.LayoutParams(-1, -2);
         fa.topMargin = dp(12);
-        body.addView(q.faces, fa);
+        body.addView(facesScroll, fa);
+        q.facesRow = q.faces;
 
         q.items = new LinearLayout(this);
         q.items.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams ia = new LinearLayout.LayoutParams(-1, -2);
         ia.topMargin = dp(12);
         body.addView(q.items, ia);
-        q.progress = progressRow(q, anchor);
-        q.items.addView(q.progress.view);
-        // More Like This is a deliberate step, so it's a row down here rather than a button up top.
+        q.anchor = anchor;
         if (art) {
+            q.progress = progressRow(q, anchor);
+            q.items.addView(q.progress.view);
+            // More Like This is a deliberate step, so it's a row down here rather than a button up top.
             SheetRow like = sheetRow("More Like This", "Similar trailers in Pick Tonight", q.items);
             chevron(like);
             like.view.setOnClickListener(v -> {
                 if (q.known != null && q.known.pick != null) startActivity(PickerActivity.like(this, q.known.pick.key));
-                else toast.flash(q.asked ? "Couldn't find " + c.title + " to match" : "Still looking it up…");
+                else toast.flash("Still looking it up…");
             });
+            q.likeRow = like.view;
             q.items.addView(like.view);
+        } else {
+            // An app's card: its viewings, right here.
+            q.items.addView(sectionLabel("Viewings"));
+            for (JSONObject e : c.entries) q.items.addView(viewing(e, c, q.items, anchor));
         }
         wireButtons(q);
 
-        // Progress, one level down: every season (OK marks what we watched before Telly), then the viewings.
+        // Progress, one level down: every season (OK rates it or marks what we watched before Telly), then this
+        // month's viewings. Its heading stays put while the seasons scroll.
+        LinearLayout backPage = new LinearLayout(this);
+        backPage.setOrientation(LinearLayout.VERTICAL);
+        backPage.setVisibility(View.GONE);
+        q.backPage = backPage;
+        TextView vh = Tv.text(this, Tv.Type.HEADER);
+        vh.setText(q.show ? c.title : "Viewings");
+        vh.setSingleLine(true);
+        vh.setEllipsize(TextUtils.TruncateAt.END);
+        vh.setPadding(dp(10), 0, dp(10), dp(4));
+        backPage.addView(vh);
+        TextView vs = Tv.text(this, Tv.Type.DETAIL);
+        vs.setText(q.show ? "Seasons and viewings" : c.title);
+        vs.setPadding(dp(10), 0, dp(10), dp(10));
+        backPage.addView(vs);
         q.back = new ScrollView(this);
         q.back.setVerticalScrollBarEnabled(false);
         q.back.setFocusable(false);
-        q.back.setVisibility(View.GONE);
+        backPage.addView(q.back, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout backBody = new LinearLayout(this);
         backBody.setOrientation(LinearLayout.VERTICAL);
-        TextView vh = Tv.text(this, Tv.Type.HEADER);
-        vh.setText("Progress");
-        vh.setPadding(dp(10), 0, dp(10), dp(4));
-        backBody.addView(vh);
-        TextView vs = Tv.text(this, Tv.Type.DETAIL);
-        vs.setText(c.title + (c.playedMs > 0 ? " · " + WatchShelf.duration(c.playedMs) + " watched" : ""));
-        vs.setPadding(dp(10), 0, dp(10), dp(10));
-        backBody.addView(vs);
         q.seasonsList = new LinearLayout(this);
         q.seasonsList.setOrientation(LinearLayout.VERTICAL);
         backBody.addView(q.seasonsList);
@@ -805,10 +839,9 @@ public final class HistoryActivity extends Activity {
         q.viewingsList = new LinearLayout(this);
         q.viewingsList.setOrientation(LinearLayout.VERTICAL);
         backBody.addView(q.viewingsList);
-        q.anchor = anchor;
         q.back.addView(backBody, new ViewGroup.LayoutParams(-1, -2));
-        pages.addView(q.back, new FrameLayout.LayoutParams(-1, -1));
-        for (JSONObject e : c.entries) q.viewingsList.addView(viewing(e, c, q.viewingsList, anchor));
+        pages.addView(backPage, new FrameLayout.LayoutParams(-1, -1));
+        if (art) for (JSONObject e : c.entries) q.viewingsList.addView(viewing(e, c, q.viewingsList, anchor));
 
         stage.addView(sheet, stage.indexOfChild(menu), new FrameLayout.LayoutParams(-1, -1));
         if (Tv.motion()) {
@@ -829,9 +862,9 @@ public final class HistoryActivity extends Activity {
         return t;
     }
 
-    /** The newest real viewing (marks have no app or progress), or null. */
-    private static JSONObject latestWatch(WatchShelf.Card c) {
-        for (JSONObject e : c.entries) if ("watch".equals(e.optString("type"))) return e;
+    /** The newest real viewing in a newest-first list (marks have no app or progress), or null. */
+    private static JSONObject latestWatch(List<JSONObject> entries) {
+        for (JSONObject e : entries) if ("watch".equals(e.optString("type"))) return e;
         return null;
     }
 
@@ -848,10 +881,11 @@ public final class HistoryActivity extends Activity {
         return t;
     }
 
-    /** "Show · 2 seasons" or "Film" from our own viewings, until TMDB gives the year and genres. */
+    /** "TV show" or "Film" from our own viewings, until TMDB gives the year and genres; nothing when unsure. */
     private static String localMeta(WatchShelf.Card c) {
         if (WatchShelf.SHOW.equals(c.kind)) return "TV show";
-        if (WatchShelf.FILM.equals(c.kind)) return "Film";
+        JSONObject latest = latestWatch(c.entries);
+        if (WatchShelf.FILM.equals(c.kind) && latest != null && "movie".equals(latest.optString("kind"))) return "Film";
         return "";
     }
 
@@ -860,42 +894,36 @@ public final class HistoryActivity extends Activity {
         if (next != null && next.out && next.line.startsWith("Finish ")) return "Resume " + next.line.substring(7);
         if (next != null && next.out && next.line.startsWith("Next: ")) return "Play " + next.line.substring(6);
         if (!q.show && !q.film) {
-            String app = latestWatch(q.c) == null ? "" : latestWatch(q.c).optString("app", "");
+            String app = latestWatch(q.all) == null ? "" : latestWatch(q.all).optString("app", "");
             return app.isEmpty() ? "Open" : "Open " + app;
         }
-        return q.film && latestWatch(q.c) != null && !latestWatch(q.c).optBoolean("finished") ? "Resume" : "Watch";
+        return q.film && latestWatch(q.all) != null && !latestWatch(q.all).optBoolean("finished") ? "Resume" : "Watch";
     }
 
-    /** A button in the panel's row: glass at rest, white when focused. Its label (if any) is its tag. */
+    /** A button in the panel's row: glass at rest, white when focused. Its label is its tag. */
     private View pill(LinearLayout row, int icon, String label, Runnable click) {
         FrameLayout b = new FrameLayout(this);
         b.setFocusable(true);
         ImageView glyph = new ImageView(this);
         glyph.setImageResource(icon);
-        TextView name = null;
-        if (label != null) {
-            b.setContentDescription(label);
-            LinearLayout inner = new LinearLayout(this);
-            inner.setGravity(Gravity.CENTER);
-            inner.setPadding(dp(14), 0, dp(16), 0);
-            inner.addView(glyph, new LinearLayout.LayoutParams(dp(13), dp(13)));
-            name = Tv.text(this, Tv.Type.BUTTON);
-            name.setText(label);
-            name.setSingleLine(true);
-            LinearLayout.LayoutParams na = new LinearLayout.LayoutParams(-2, -2);
-            na.leftMargin = dp(7);
-            inner.addView(name, na);
-            b.addView(inner, new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER));
-            b.setTag(name);
-        } else {
-            b.setContentDescription("Trailer");
-            b.addView(glyph, new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
-        }
+        b.setContentDescription(label);
+        LinearLayout inner = new LinearLayout(this);
+        inner.setGravity(Gravity.CENTER);
+        inner.setPadding(dp(14), 0, dp(16), 0);
+        inner.addView(glyph, new LinearLayout.LayoutParams(dp(13), dp(13)));
+        TextView name = Tv.text(this, Tv.Type.BUTTON);
+        name.setText(label);
+        name.setSingleLine(true);
+        LinearLayout.LayoutParams na = new LinearLayout.LayoutParams(-2, -2);
+        na.leftMargin = dp(7);
+        inner.addView(name, na);
+        b.addView(inner, new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER));
+        b.setTag(name);
         Tv.FocusPaint paint = Tv.buttonPaint(b, glyph, name);
         paint.apply(0f);
         b.setOnFocusChangeListener((v, has) -> Tv.focus(b, has, paint));
         b.setOnClickListener(v -> click.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(label != null ? -2 : dp(Tv.BUTTON), dp(Tv.BUTTON));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(Tv.BUTTON));
         lp.rightMargin = dp(8);
         row.addView(b, lp);
         return b;
@@ -927,20 +955,45 @@ public final class HistoryActivity extends Activity {
                         if (down && at < shown.size() - 1) shown.get(at + 1).requestFocus();
                         return true;
                     }
-                    if (k == KeyEvent.KEYCODE_DPAD_UP) {
-                        if (down && index > 0 && !visible(lines.get(index - 1)).isEmpty())
-                            visible(lines.get(index - 1)).get(0).requestFocus();
-                        return true;
-                    }
-                    if (k == KeyEvent.KEYCODE_DPAD_DOWN && index < lines.size() - 1) {
-                        if (down && !visible(lines.get(index + 1)).isEmpty())
-                            visible(lines.get(index + 1)).get(0).requestFocus();
+                    if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        if (down) step(q, v, k == KeyEvent.KEYCODE_DPAD_DOWN);
                         return true;
                     }
                     return false;
                 });
             }
         }
+    }
+
+    /**
+     * Up and Down in the quick look, one line at a time, in reading order: the main button, the rating, the cast,
+     * then each row. Explicit, so focus never jumps somewhere unexpected.
+     */
+    private void step(Quick q, View from, boolean downward) {
+        List<View> lines = new ArrayList<>();
+        for (int i = 0; i < q.buttons.getChildCount(); i++) lines.add(q.buttons.getChildAt(i));
+        if (q.facesRow != null && q.facesRow.getChildCount() > 0 && ((View) q.facesRow.getParent()).getVisibility() == View.VISIBLE)
+            lines.add(q.facesRow);
+        for (int i = 0; i < q.items.getChildCount(); i++) {
+            View row = q.items.getChildAt(i);
+            if (row.isFocusable() && row.getVisibility() == View.VISIBLE) lines.add(row);
+        }
+        int at = -1;
+        for (int i = 0; i < lines.size() && at < 0; i++) {
+            View line = lines.get(i);
+            if (line == from || (line instanceof ViewGroup && isInside(from, (ViewGroup) line))) at = i;
+        }
+        int to = at + (downward ? 1 : -1);
+        if (at < 0 || to < 0 || to >= lines.size()) return;
+        View target = lines.get(to);
+        if (target.isFocusable()) target.requestFocus();
+        else if (target instanceof LinearLayout && !visible((LinearLayout) target).isEmpty())
+            visible((LinearLayout) target).get(0).requestFocus();
+    }
+
+    private static boolean isInside(View v, ViewGroup group) {
+        for (android.view.ViewParent p = v.getParent(); p != null; p = p.getParent()) if (p == group) return true;
+        return false;
     }
 
     private static List<View> visible(LinearLayout line) {
@@ -952,7 +1005,7 @@ public final class HistoryActivity extends Activity {
 
     /** Opens the title in its app: the title's own page when TMDB has a link, else the app we watched it in. */
     private void watch(Quick q) {
-        JSONObject latest = latestWatch(q.c);
+        JSONObject latest = latestWatch(q.all);
         String pkg = latest == null ? "" : latest.optString("pkg", "");
         Discovery.Pick p = q.known == null ? null : q.known.pick;
         if (p != null && p.service != null && pkg.equals(p.service.pkg)) {
@@ -990,62 +1043,32 @@ public final class HistoryActivity extends Activity {
         }
     }
 
-    /** Where the card's latest viewing came from, when Telly opened it: "Picked in Pick Tonight". */
-    private static String cameFrom(WatchShelf.Card c) {
-        for (JSONObject e : c.entries) {
-            String from = e.optString("from", "");
-            if ("pick_tonight".equals(from)) return "Picked in Pick Tonight";
-            if ("home".equals(from)) return "Opened from Home";
-            if ("watch_history".equals(from)) return "Opened from Watch History";
-        }
+    /** Where the latest viewing came from, when Telly opened it: "Picked in Pick Tonight". */
+    private static String cameFrom(List<JSONObject> all) {
+        JSONObject latest = latestWatch(all);
+        String from = latest == null ? "" : latest.optString("from", "");
+        if ("pick_tonight".equals(from)) return "Picked in Pick Tonight";
+        if ("home".equals(from)) return "Opened from Home";
+        if ("watch_history".equals(from)) return "Opened from Watch History";
         return null;
     }
 
-    /** Asks TMDB about the title once per run (search, details, a show's seasons, the cast), then fills the panel. */
+    /** Asks TMDB about the title (shared with the page's posters, kept 12 hours), then fills the panel as answers come. */
     private void learn(Quick q) {
-        String type = q.show ? "tv" : "movie", id = type + "|" + q.c.title;
-        Known cached = KNOWN.get(id);
-        if (cached != null) {
-            fill(q, cached);
-            return;
-        }
-        io.execute(() -> {
-            Known k = null;
-            try {
-                JSONObject page = Discovery.tmdb("search/" + type + "?include_adult=false&language=en-US&page=1&query="
-                        + Uri.encode(q.c.title));
-                JSONArray results = page.optJSONArray("results");
-                if (results != null && results.length() > 0) {
-                    String key = type + "/" + results.getJSONObject(0).optInt("id");
-                    java.util.Set<String> installed = new java.util.HashSet<>();
-                    for (AppsRepo.App a : AppsRepo.load(this)) installed.add(a.pkg);
-                    k = new Known();
-                    k.pick = Discovery.details(key, installed);
-                    if (q.show) k.facts = TitleFacts.parse(Discovery.tmdb(key + "?language=en-US"));
-                    JSONArray cast = Discovery.tmdb(key + (q.show ? "/aggregate_credits" : "/credits") + "?language=en-US")
-                            .optJSONArray("cast");
-                    for (int i = 0; cast != null && i < cast.length() && k.people.size() < FACES; i++) {
-                        JSONObject who = cast.getJSONObject(i);
-                        String n = who.optString("name", "");
-                        if (n.isEmpty() || who.optInt("id") <= 0) continue;
-                        k.people.add(new String[] {String.valueOf(who.optInt("id")), n,
-                                who.isNull("profile_path") ? "" : PROFILE + who.optString("profile_path")});
-                    }
-                }
-            } catch (Exception ex) {
-                Log.i(TAG, "No TMDB facts for " + q.c.title + ": " + ex.getClass().getSimpleName());
-            }
-            if (k != null) KNOWN.put(id, k);
-            Known found = k;
-            main.post(() -> fill(q, found));
-        });
+        TitleLookup.details(this, q.show, q.c.title, d -> fill(q, d));
     }
 
     /** Puts what TMDB said into the open panel: poster, facts, where it's on, buttons, what's next, story, cast, seasons. */
-    private void fill(Quick q, Known k) {
+    private void fill(Quick q, TitleLookup.Details k) {
         if (quick != q || sheet == null || isDestroyed()) return;
         q.asked = true;
         q.known = k;
+        // Nothing to match on TMDB: no More Like This to offer.
+        if (k == null && q.likeRow != null) {
+            if (q.likeRow.hasFocus()) q.progress.view.requestFocus();
+            q.likeRow.setVisibility(View.GONE);
+        }
+        if (k != null && k.match.show && !q.show) q.film = false;
         Discovery.Pick p = k == null ? null : k.pick;
         if (p != null) {
             if (!p.poster.isEmpty()) ImageLoader.shared(this).into(q.poster, p.poster, dp(POSTER_W), null);
@@ -1056,7 +1079,7 @@ public final class HistoryActivity extends Activity {
             if (!p.genres.isEmpty()) bits.add(p.genres.split("·")[0].trim());
             if (!bits.isEmpty()) q.meta.setText(TextUtils.join(" · ", bits));
             // Where we watch it comes first (TMDB may list another of our apps first), then where else it's on.
-            JSONObject last = latestWatch(q.c);
+            JSONObject last = latestWatch(q.all);
             Service ours = last == null ? null : Service.ofPackage(last.optString("pkg", ""));
             Service shown = ours != null ? ours : p.service;
             if (shown != null) {
@@ -1072,15 +1095,26 @@ public final class HistoryActivity extends Activity {
                 q.story.setVisibility(View.VISIBLE);
             }
         }
-        if (k != null && !k.people.isEmpty()) showFaces(q, k.people);
+        if (k != null && k.castDone && !k.people.isEmpty() && q.faces.getChildCount() == 0) showFaces(q, k.people);
         updateProgress(q);
         showNext(q);
+        paintRating(q);
+        // The progress page, if it's open, gets the seasons' facts too, keeping its place.
+        if (q.backPage.getVisibility() == View.VISIBLE) buildSeasons(q, focusedSeason(q));
+    }
+
+    /** The season whose line has focus on the progress page, or -1. */
+    private static int focusedSeason(Quick q) {
+        List<Integer> seasons = allSeasons(q);
+        for (int i = 0; i < q.seasonsList.getChildCount() && i < seasons.size(); i++)
+            if (q.seasonsList.getChildAt(i).hasFocus()) return seasons.get(i);
+        return -1;
     }
 
     /** The main button's words and the news line, from what we've watched (or marked) and TMDB's seasons. */
     private void showNext(Quick q) {
         if (!q.show) return;
-        JSONObject latest = latestWatch(q.c);
+        JSONObject latest = latestWatch(q.all);
         TitleFacts f = q.known == null ? null : q.known.facts;
         TitleFacts.Next next = TitleFacts.next(f, q.watched, latest == null ? "" : latest.optString("app", ""),
                 System.currentTimeMillis());
@@ -1101,11 +1135,20 @@ public final class HistoryActivity extends Activity {
         return new ArrayList<>(out);
     }
 
+    /** Every episode of the season that's out is watched (or marked). */
     private boolean allWatched(Quick q, int season) {
-        int[] states = TitleFacts.states(q.known == null ? null : q.known.facts, q.watched, season);
+        TitleFacts f = q.known == null ? null : q.known.facts;
+        int[] states = TitleFacts.states(f, q.watched, season);
         if (states.length == 0) return TitleFacts.whole(q.watched, season);
-        for (int st : states) if (st != TitleFacts.DONE) return false;
-        return true;
+        int out = TitleFacts.outSoFar(f, season, states.length);
+        for (int i = 0; i < out; i++) if (states[i] != TitleFacts.DONE) return false;
+        return out > 0;
+    }
+
+    /** Whether any of the season is out yet (an announced season can't be marked as watched). */
+    private static boolean isOut(Quick q, int season) {
+        TitleFacts f = q.known == null ? null : q.known.facts;
+        return TitleFacts.outSoFar(f, season, 1) > 0;
     }
 
     /** The progress page's season lines, rebuilt after a mark; focus returns to {@code focus} if given. */
@@ -1114,7 +1157,6 @@ public final class HistoryActivity extends Activity {
         if (!q.show) return;
         TitleFacts f = q.known == null ? null : q.known.facts;
         for (int season : allSeasons(q)) {
-            SheetRow r = new SheetRow();
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
@@ -1141,7 +1183,7 @@ public final class HistoryActivity extends Activity {
             int[] states = TitleFacts.states(f, q.watched, season);
             int done = 0;
             for (int st : states) if (st == TitleFacts.DONE) done++;
-            boolean all = states.length > 0 && done == states.length;
+            boolean all = allWatched(q, season);
             int mark = Taste.of(this, q.c.title, season);
             ImageView thumb = new ImageView(this);
             thumb.setImageResource(mark == Taste.DISLIKE ? R.drawable.ic_thumb_down_filled : R.drawable.ic_thumb_up_filled);
@@ -1151,7 +1193,7 @@ public final class HistoryActivity extends Activity {
             ta.rightMargin = dp(12);
             row.addView(thumb, ta);
             TextView count = Tv.text(this, Tv.Type.DETAIL);
-            count.setText(done > 0 && !all ? done + " of " + states.length : "");
+            count.setText(done > 0 && !all ? done + " of " + TitleFacts.outSoFar(f, season, states.length) : "");
             count.setVisibility(done > 0 && !all ? View.VISIBLE : View.GONE);
             row.addView(count, new LinearLayout.LayoutParams(-2, -2));
             ImageView check = new ImageView(this);
@@ -1192,10 +1234,10 @@ public final class HistoryActivity extends Activity {
             paintRating(q);
         }));
         List<Integer> upTo = new ArrayList<>();
-        for (int s : allSeasons(q)) if (s <= season && !allWatched(q, s)) upTo.add(s);
-        if (!allWatched(q, season))
+        for (int s : allSeasons(q)) if (s <= season && isOut(q, s) && !allWatched(q, s)) upTo.add(s);
+        if (isOut(q, season) && !allWatched(q, season))
             choices.add(new TvMenu.Item("Watched all of season " + season, () -> mark(q, List.of(season), season)));
-        if (season > 1 && (upTo.size() > 1 || (upTo.size() == 1 && upTo.get(0) != season)))
+        if (season > 1 && isOut(q, season) && (upTo.size() > 1 || (upTo.size() == 1 && upTo.get(0) != season)))
             choices.add(new TvMenu.Item("Watched seasons 1–" + season, () -> mark(q, upTo, season)));
         if (TitleFacts.whole(q.watched, season))
             choices.add(new TvMenu.Item("Unmark season " + season, () -> unmark(q, season)));
@@ -1204,19 +1246,19 @@ public final class HistoryActivity extends Activity {
 
     private void mark(Quick q, List<Integer> seasons, int focus) {
         String key = q.known == null || q.known.pick == null ? null : q.known.pick.key;
-        List<JSONObject> marks = History.markSeasons(this, q.c.title, key, seasons, "watch_history", null);
-        q.c.entries.addAll(0, marks);
+        List<JSONObject> marks = History.markSeasons(this, q.c.title, key, seasons, "watch_history", this::reloadWhenWritten);
+        q.all.addAll(0, marks);
         toast.flash(seasons.size() == 1 ? "Marked season " + seasons.get(0) + " as watched"
                 : "Marked seasons " + seasons.get(0) + "–" + seasons.get(seasons.size() - 1) + " as watched");
         changed(q, focus);
     }
 
     private void unmark(Quick q, int season) {
-        for (JSONObject e : new ArrayList<>(q.c.entries)) {
+        for (JSONObject e : new ArrayList<>(q.all)) {
             if (!"marked".equals(e.optString("type")) || !e.optBoolean("whole_season") || e.optInt("season") != season)
                 continue;
-            History.remove(this, e.optString("id"), null);
-            q.c.entries.remove(e);
+            History.remove(this, e.optString("id"), this::reloadWhenWritten);
+            q.all.remove(e);
         }
         toast.flash("Unmarked season " + season);
         changed(q, season);
@@ -1224,20 +1266,22 @@ public final class HistoryActivity extends Activity {
 
     /** After a mark or a removal: the panel's progress, button and news, the season lines and the viewings. */
     private void changed(Quick q, int focus) {
-        q.watched = TitleFacts.watched(q.c.entries);
+        q.watched = TitleFacts.watched(q.all);
         updateProgress(q);
         showNext(q);
         buildSeasons(q, focus);
-        q.viewingsList.removeAllViews();
-        for (JSONObject e : q.c.entries) q.viewingsList.addView(viewing(e, q.c, q.viewingsList, q.anchor));
-        pendingReload = true;
     }
 
-    /** How many faces of the cast the panel shows, and TMDB's size for their photos. */
-    private static final int FACES = 4;
-    private static final String PROFILE = "https://image.tmdb.org/t/p/w185";
+    /** A change is on disk: rebuild the page behind now if the panel is shut, else when it shuts. */
+    private void reloadWhenWritten() {
+        main.post(() -> {
+            if (isDestroyed()) return;
+            if (sheet == null) load();
+            else pendingReload = true;
+        });
+    }
 
-    /** The top cast as small round faces with first names. OK opens Search on that person's titles. */
+    /** The cast as small round faces with first names, in a row that scrolls. OK opens Search on that person's titles. */
     private void showFaces(Quick q, List<String[]> people) {
         q.faces.removeAllViews();
         for (String[] who : people) {
@@ -1280,18 +1324,31 @@ public final class HistoryActivity extends Activity {
             paint.apply(0f);
             face.setOnFocusChangeListener((v, has) -> Tv.focus(face, has, paint));
             int id = Integer.parseInt(who[0]);
-            face.setOnClickListener(v -> startActivity(HomeActivity.person(this, id, who[1], who[2])));
-            alongRow(face, q.faces);
-            q.faces.addView(face, new LinearLayout.LayoutParams(dp(FACE + 30), -2));
+            face.setOnClickListener(v -> startActivity(HomeActivity.person(this, id, who[1], who[2])
+                    .putExtra("back_card", q.c.key).putExtra("back_year", yearOf(q.c)).putExtra("back_month", monthOf(q.c))));
+            alongRow(face, q.faces, q);
+            q.faces.addView(face, new LinearLayout.LayoutParams(dp(FACE + 24), -2));
         }
-        q.faces.setVisibility(View.VISIBLE);
+        ((View) q.faces.getParent()).setVisibility(View.VISIBLE);
     }
 
     /** A face's photo size. */
-    private static final int FACE = 50;
+    private static final int FACE = 40;
+
+    private int yearOf(WatchShelf.Card c) {
+        java.util.Calendar cal = java.util.Calendar.getInstance(tz, Locale.US);
+        cal.setTimeInMillis(c.last);
+        return cal.get(java.util.Calendar.YEAR);
+    }
+
+    private int monthOf(WatchShelf.Card c) {
+        java.util.Calendar cal = java.util.Calendar.getInstance(tz, Locale.US);
+        cal.setTimeInMillis(c.last);
+        return cal.get(java.util.Calendar.MONTH);
+    }
 
     /** Left and Right along a row of choices (Left off the first closes the panel); Up and Down move between rows. */
-    private void alongRow(View item, LinearLayout row) {
+    private void alongRow(View item, LinearLayout row, Quick q) {
         item.setOnKeyListener((v, k, ev) -> {
             boolean down = ev.getAction() == KeyEvent.ACTION_DOWN;
             List<View> all = new ArrayList<>();
@@ -1306,6 +1363,10 @@ public final class HistoryActivity extends Activity {
             }
             if (k == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 if (down && at < all.size() - 1) all.get(at + 1).requestFocus();
+                return true;
+            }
+            if (q != null && (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                if (down) step(q, v, k == KeyEvent.KEYCODE_DPAD_DOWN);
                 return true;
             }
             return false;
@@ -1344,9 +1405,9 @@ public final class HistoryActivity extends Activity {
         SheetRow r = q.progress;
         if (r == null) return;
         int n = 0;
-        for (JSONObject e : q.c.entries) if ("watch".equals(e.optString("type"))) n++;
+        for (JSONObject e : q.all) if ("watch".equals(e.optString("type"))) n++;
         String views = n == 1 ? "1 viewing" : n + " viewings";
-        JSONObject latest = latestWatch(q.c);
+        JSONObject latest = latestWatch(q.all);
         String line;
         if (q.show && !q.watched.isEmpty()) {
             int season = q.watched.lastKey();
@@ -1370,9 +1431,9 @@ public final class HistoryActivity extends Activity {
         r.detail.setText(line);
     }
 
-    /** The season (or film) the rating row rates: a show's latest season, if we know it. */
+    /** What the top rating rates: the whole show or film (seasons are rated on the progress page). */
     private static int ratedSeason(Quick q) {
-        return q.show && !q.watched.isEmpty() ? q.watched.lastKey() : -1;
+        return -1;
     }
 
     private ImageView thumb(Quick q, LinearLayout row, int mark) {
@@ -1392,26 +1453,39 @@ public final class HistoryActivity extends Activity {
             t.setColorFilter(Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f));
         };
         paint.apply(0f);
-        t.setOnFocusChangeListener((v, has) -> Tv.focus(t, has, paint));
+        // Focused, the words say what the thumb will do; at rest, what we thought.
+        t.setOnFocusChangeListener((v, has) -> {
+            Tv.focus(t, has, paint);
+            if (has) {
+                int now = Taste.of(this, q.c.title, ratedSeason(q));
+                q.rateWords.setText(now == mark ? (mark == Taste.LIKE ? "Clear your like" : "Clear your dislike")
+                        : mark == Taste.LIKE ? "Liked it" : "Didn't like it");
+                q.rateWords.setTextColor(0xFFFFFFFF);
+            } else {
+                paintRating(q);
+            }
+        });
         t.setOnClickListener(v -> {
             String key = q.known == null || q.known.pick == null ? null : q.known.pick.key;
             String said = Taste.set(this, q.c.title, ratedSeason(q), key, null, mark, "watch_history");
             if (said != null) toast.flash(said);
             paintRating(q);
+            if (t.hasFocus()) t.getOnFocusChangeListener().onFocusChange(t, true);
         });
-        alongRow(t, row);
+        alongRow(t, row, q);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(Tv.BUTTON), dp(Tv.BUTTON));
         tp.rightMargin = dp(6);
         row.addView(t, tp);
         return t;
     }
 
-    /** The rating row's words and which thumb is filled. */
+    /** The rating line's words and which thumb is filled. */
     private void paintRating(Quick q) {
-        int season = ratedSeason(q), mark = Taste.of(this, q.c.title, season);
-        String what = season >= 0 ? "season " + season : "it";
-        q.rateWords.setText(mark == Taste.LIKE ? "Liked " + what : mark == Taste.DISLIKE ? "Didn't like " + what
-                : "Rate " + what);
+        if (q.rateWords == null) return;
+        int mark = Taste.of(this, q.c.title, ratedSeason(q));
+        boolean show = q.show || (q.known != null && q.known.match.show);
+        q.rateWords.setText(mark == Taste.LIKE ? "Liked it" : mark == Taste.DISLIKE ? "Didn't like it"
+                : show ? "Rate the show" : "Rate it");
         q.rateWords.setTextColor(mark == Taste.NONE ? Tv.Type.DETAIL.color : 0xFFFFFFFF);
         q.rateUp.setImageResource(mark == Taste.LIKE ? R.drawable.ic_thumb_up_filled : R.drawable.ic_thumb_up);
         q.rateDown.setImageResource(mark == Taste.DISLIKE ? R.drawable.ic_thumb_down_filled : R.drawable.ic_thumb_down);
@@ -1421,7 +1495,7 @@ public final class HistoryActivity extends Activity {
     private void showViewings(Quick q, View anchor) {
         buildSeasons(q, -1);
         q.front.setVisibility(View.GONE);
-        q.back.setVisibility(View.VISIBLE);
+        q.backPage.setVisibility(View.VISIBLE);
         q.back.scrollTo(0, 0);
         // A show starts on its latest season; anything else on its newest viewing.
         View first = null;
@@ -1435,8 +1509,8 @@ public final class HistoryActivity extends Activity {
 
     /** Back from the viewings to the quick look, on its last row. */
     private boolean backToQuick() {
-        if (quick == null || quick.back == null || quick.back.getVisibility() != View.VISIBLE) return false;
-        quick.back.setVisibility(View.GONE);
+        if (quick == null || quick.backPage == null || quick.backPage.getVisibility() != View.VISIBLE) return false;
+        quick.backPage.setVisibility(View.GONE);
         quick.front.setVisibility(View.VISIBLE);
         if (quick.progress != null) quick.progress.view.requestFocus();
         return true;
@@ -1464,6 +1538,10 @@ public final class HistoryActivity extends Activity {
             if (q == null || items != q.items) {
                 if (k == KeyEvent.KEYCODE_DPAD_UP && v == firstFocusable(items)) return true;
                 return k == KeyEvent.KEYCODE_DPAD_DOWN && v == lastFocusable(items);
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                if (down) step(q, v, k == KeyEvent.KEYCODE_DPAD_DOWN);
+                return true;
             }
             return false;
         });
@@ -1566,7 +1644,8 @@ public final class HistoryActivity extends Activity {
         boolean last = c.entries.isEmpty();
         Quick q = quick;
         if (q != null && q.c == c) {
-            q.watched = TitleFacts.watched(c.entries);
+            q.all.remove(e);
+            q.watched = TitleFacts.watched(q.all);
             updateProgress(q);
             showNext(q);
             buildSeasons(q, -1);

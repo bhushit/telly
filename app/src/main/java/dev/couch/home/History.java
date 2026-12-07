@@ -280,7 +280,8 @@ final class History implements Viewing.Sink {
 
     /**
      * The launch a viewing followed: the latest one in the same app shortly before the run of episodes it belongs to
-     * began (so a binge carries it), whose title matches when the app named one. Null when it wasn't opened from Telly.
+     * began (so a binge carries it), whose title matches the one the app named. Null when it wasn't opened from Telly,
+     * or the app didn't say what was playing.
      */
     private JSONObject launchFor(Viewing.Session s, Viewing.Named n) {
         Viewing.Session first = s;
@@ -297,7 +298,8 @@ final class History implements Viewing.Sink {
             if (l == null || !s.pkg.equals(l.optString("pkg"))) continue;
             long gap = first.start - l.optLong("t");
             if (gap < -30_000 || gap > LAUNCH_WINDOW_MS) continue;
-            if (n.title != null && !PickerActivity.norm(n.title).equals(PickerActivity.norm(l.optString("title"))))
+            // Only a viewing the app named, as the title Telly opened: an unnamed one could be anything in that app.
+            if (n.title == null || !PickerActivity.norm(n.title).equals(PickerActivity.norm(l.optString("title"))))
                 continue;
             return l;
         }

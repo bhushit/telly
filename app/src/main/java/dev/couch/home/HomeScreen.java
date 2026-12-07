@@ -252,15 +252,20 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
 
     /** Search, from Home's Search tile or the Apps page. */
     void openSearch() {
+        backFromPerson = null;
         searchFrom = page == Page.APPS ? Page.APPS : Page.HOME;
         fromSearch = null;
         show(Page.SEARCH, null);
     }
 
-    /** Search, opened on one person's titles (from a face in Watch History). */
-    void searchPerson(int id, String name, String photo) {
+    /** Where Back from Search goes when it was opened on a person from elsewhere (Watch History's panel). */
+    private Intent backFromPerson;
+
+    /** Search, opened on one person's titles (from a face in Watch History); {@code back} is where Back returns. */
+    void searchPerson(int id, String name, String photo, Intent back) {
         searchFrom = Page.HOME;
         fromSearch = null;
+        backFromPerson = back;
         show(Page.SEARCH, null);
         search.showPerson(id, name, photo);
     }
@@ -550,6 +555,13 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
             return true;
         }
         if (page == Page.SEARCH) {
+            if (backFromPerson != null) {
+                Intent back = backFromPerson;
+                backFromPerson = null;
+                show(Page.HOME, null);
+                host.start(back);
+                return true;
+            }
             if (search.inPerson()) search.leavePerson();
             else if (searchFrom == Page.APPS) show(Page.APPS, AppsPage.SEARCH);
             else show(Page.HOME, CinemaHome.SEARCH);

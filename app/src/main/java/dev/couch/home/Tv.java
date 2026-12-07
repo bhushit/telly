@@ -52,6 +52,8 @@ final class Tv {
     /** Test mode's banner: a dark pill and a small red dot (see TestMode). */
     static final int TESTING_FILL = 0xB3000000, TESTING_DOT = 0xFFE5484D;
     static final int SHEET = 380;
+    /** A side sheet's fill (solid, so the page doesn't read through) and the dim over the page behind it. */
+    static final int SHEET_FILL = 0xFA1B2028, SHEET_SCRIM = 0x8C000000;
     /** A title logo on a Telly Awards card: bigger than the hero's, since it's the card's one subject. */
     static final int STORY_LOGO_W = 360, STORY_LOGO_H = 110;
 

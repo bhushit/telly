@@ -57,6 +57,9 @@ final class WatchShelf {
         Map<String, Card> cards = new LinkedHashMap<>();
         Calendar cal = Calendar.getInstance(tz, Locale.US);
         for (JSONObject e : newest) {
+            // A season marked as watched belongs to the show's whole story (its panel reads it), not to the month it
+            // was marked in: it never makes or reorders a month's card.
+            if (e.optBoolean("whole_season")) continue;
             cal.setTimeInMillis(when(e));
             String mk = cal.get(Calendar.YEAR) + "-" + cal.get(Calendar.MONTH);
             Month m = months.get(mk);
@@ -85,7 +88,7 @@ final class WatchShelf {
         return new ArrayList<>(months.values());
     }
 
-    private static String cardKey(JSONObject e) {
+    static String cardKey(JSONObject e) {
         String kind = e.optString("kind");
         String pkg = e.optString("pkg");
         if ("short".equals(kind) || "video".equals(kind)) return "yt:" + pkg;

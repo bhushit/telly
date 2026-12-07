@@ -195,11 +195,15 @@ final class SearchPage extends FrameLayout {
         if (!hasFocus()) firstKey.requestFocus();
     }
 
+    /** Set while showing a person opened from elsewhere: not one of our searches, so not kept as a recent one. */
+    private boolean fromElsewhere;
+
     /** Opened on one person (a face in Watch History): their name as the query, and their titles. */
     void showPerson(int id, String name, String photo) {
         query.setLength(0);
         query.append(name.toLowerCase(java.util.Locale.US));
         renderPrompt();
+        fromElsewhere = true;
         whenAppsKnown(() -> openPerson(new Search.Result("person/" + id, name, photo, null, null, id)), 20);
     }
 
@@ -466,7 +470,8 @@ final class SearchPage extends FrameLayout {
                 main.post(() -> {
                     opening = false;
                     if (gen != generation || !isShown()) return;
-                    Search.remember(getContext(), query.toString());
+                    if (!fromElsewhere) Search.remember(getContext(), query.toString());
+                    fromElsewhere = false;
                     person = who;
                     renderPrompt();
                     render(f, who.title);
