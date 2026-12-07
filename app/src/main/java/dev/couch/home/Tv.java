@@ -33,6 +33,8 @@ final class Tv {
     static final int SAFE_BOTTOM = 28;
     /** Between a card's face and its caption. */
     static final int CAPTION_GAP = 8;
+    /** Review score marks and the gap between a mark and its number. */
+    static final int IMDB_SCORE_ICON = 12, AUDIENCE_SCORE_ICON = 14, SCORE_ICON_GAP = 4;
     /** Top of a page's title. */
     static final int PAGE_TOP = 30;
     /** Corner radius of tile faces and cards. */

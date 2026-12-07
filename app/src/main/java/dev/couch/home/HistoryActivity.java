@@ -611,6 +611,7 @@ public final class HistoryActivity extends Activity {
         View lastFace;
         ImageView poster, mark;
         TextView title, meta, where, next, story;
+        ReviewScoreLine scores;
         LinearLayout buttons, items, viewingsList, faces, seasonsList;
         TextView viewingsLabel;
         View anchor;
@@ -708,6 +709,12 @@ public final class HistoryActivity extends Activity {
         q.title.setEllipsize(TextUtils.TruncateAt.END);
         facts.addView(q.title);
         q.meta = line(facts, Tv.Type.DETAIL, 4);
+        if (art) {
+            q.scores = new ReviewScoreLine(this);
+            LinearLayout.LayoutParams scoresAt = new LinearLayout.LayoutParams(-2, -2);
+            scoresAt.topMargin = dp(Tv.CAPTION_GAP);
+            facts.addView(q.scores, scoresAt);
+        }
         LinearLayout whereRow = new LinearLayout(this);
         whereRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams wa = new LinearLayout.LayoutParams(-1, -2);
@@ -1084,6 +1091,11 @@ public final class HistoryActivity extends Activity {
             q.likeRow.setVisibility(View.GONE);
         }
         if (k != null && k.match.show && !q.show) q.film = false;
+        if (k != null) {
+            q.scores.show(ReviewScores.load(this, k.match.key, updated -> {
+                if (quick == q && sheet != null && !isDestroyed()) q.scores.show(updated);
+            }));
+        }
         Discovery.Pick p = k == null ? null : k.pick;
         if (p != null) {
             if (!p.poster.isEmpty()) ImageLoader.shared(this).into(q.poster, p.poster, dp(POSTER_W), null);

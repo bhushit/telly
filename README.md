@@ -86,7 +86,12 @@ You'll need JDK 17 and the Android SDK (platform 34). Settings are read from the
 ```sh
 TMDB_READ_ACCESS_TOKEN=eyJ...                           # for picks, search and artwork
 TELLY_CLIPS_URL=http://your-mac.local:8787/clips.json   # optional: the Watch Later feed from tools/clips
+TELLY_MDBLIST_API_KEY=...                               # optional: IMDb and Rotten Tomatoes audience scores
 ```
+
+For review scores, get a free personal [MDBList API key](https://mdblist.com/preferences/#api) and rebuild. Telly looks up the movie or show you're viewing in Pick Tonight or the Watch History quick look. It keeps scores on the TV and refreshes them when you revisit a title after 10 days.
+
+For a personal build with official rating marks, set `TELLY_SCORE_MARKS_DIR` to a dedicated asset directory. Put `imdb.png`, `popcorn-hot.png`, and `popcorn-stale.png` in its `score_marks/` subdirectory. See [NOTICE.md](NOTICE.md) for the artwork sources.
 
 Build, connect to the TV and install:
 
@@ -138,7 +143,7 @@ The TV app stays thin on purpose. Anything heavy (identifying clips, curating ar
 
 ## Privacy
 
-Everything Telly learns stays on the TV. It reads Watch Next, app usage and what other apps report is playing, all on the device, and sends none of it anywhere. Its network requests go to TMDB (titles and artwork), themoviedb.org (where a title streams), Open-Meteo (weather, sent only an approximate position rounded to about 10 km), YouTube (trailers), Instagram (when you open a saved Reel), and your own Mac if you set up Watch Later from clips.
+Telly keeps its viewing history on the TV, where it reads Watch Next, app usage and what other apps report is playing. Its network requests go to TMDB (titles and artwork), themoviedb.org (where a title streams), Open-Meteo (weather, sent only an approximate position rounded to about 10 km), YouTube (trailers), Instagram (when you open a saved Reel), and your own Mac if you set up Watch Later from clips. If you enable review scores, Telly sends the title's TMDB ID and media type to MDBList to look up its scores.
 
 ## Design
 

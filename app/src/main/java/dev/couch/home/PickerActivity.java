@@ -129,7 +129,8 @@ public final class PickerActivity extends Activity {
     /** {@code root} holds the page; {@code stage} holds the page with the menu and toasts above it. */
     private FrameLayout root, stage, box;
     private ImageView backdrop, backdropBelow, still, titleLogo, serviceMark, saveIcon;
-    private TextView title, genres, rating, overview, empty;
+    private TextView title, genres, overview, empty;
+    private ReviewScoreLine scores;
     private LinearLayout copy, cards;
     private HorizontalScrollView cardScroll;
     private FrameLayout watch, save, next;
@@ -382,16 +383,11 @@ public final class PickerActivity extends Activity {
         genres.setSingleLine(true);
         genres.setEllipsize(TextUtils.TruncateAt.END);
         meta.addView(genres, new LinearLayout.LayoutParams(0, WRAP, 1f));
-        rating = Tv.text(this, Tv.Type.RATING);
-        rating.setPadding(dp(4), dp(1.5f), dp(4), dp(1.5f));
-        rating.setLetterSpacing(.04f);
-        GradientDrawable ratingBg = new GradientDrawable();
-        ratingBg.setCornerRadius(dp(2.5f));
-        ratingBg.setStroke(Math.max(1, dp(.75f)), 0xB3FFFFFF);
-        rating.setBackground(ratingBg);
-        LinearLayout.LayoutParams ratingAt = new LinearLayout.LayoutParams(WRAP, WRAP);
-        ratingAt.leftMargin = dp(8);
-        meta.addView(rating, ratingAt);
+
+        scores = new ReviewScoreLine(this);
+        LinearLayout.LayoutParams scoresAt = new LinearLayout.LayoutParams(WRAP, WRAP);
+        scoresAt.topMargin = dp(Tv.CAPTION_GAP);
+        copy.addView(scores, scoresAt);
 
         overview = Tv.text(this, Tv.Type.BODY);
         overview.setLineSpacing(dp(3.5f), 1f);
@@ -979,9 +975,9 @@ public final class PickerActivity extends Activity {
         showLogo(p);
         showSource(p);
         showMeta(p);
-        rating.setText(p.rating);
-        // No age rating here: it's for choosing between grown-ups, and the line needs the room.
-        rating.setVisibility(View.GONE);
+        scores.show(ReviewScores.load(this, p.key, updated -> {
+            if (!isDestroyed() && current() == p) scores.show(updated);
+        }));
         serviceMark.setVisibility(p.service == null ? View.GONE : View.VISIBLE);
         if (p.service != null) serviceMark.setImageResource(p.service.icon);
         overview.setText(Discovery.logline(p.description));

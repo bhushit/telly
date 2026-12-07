@@ -12,6 +12,7 @@ android {
         // TMDB_READ_ACCESS_TOKEN: your TMDB API read access token. Without it there are no recommendations.
         buildConfigField 'String', 'CLIPS_URL', groovy.json.JsonOutput.toJson(System.getenv('TELLY_CLIPS_URL') ?: '')
         buildConfigField 'String', 'TMDB_TOKEN', groovy.json.JsonOutput.toJson(System.getenv('TMDB_READ_ACCESS_TOKEN') ?: '')
+        buildConfigField 'String', 'MDBLIST_KEY', groovy.json.JsonOutput.toJson(System.getenv('TELLY_MDBLIST_API_KEY') ?: '')
         applicationId 'dev.couch.home'
         // Android 8 and later. Developed on Google TV 14 (onn 4K Pro).
         minSdk 26
@@ -22,6 +23,12 @@ android {
 
     buildFeatures {
         buildConfig true
+    }
+
+    // Optional score artwork for a personal build. This directory contains only assets to package.
+    def scoreMarksDir = System.getenv('TELLY_SCORE_MARKS_DIR')
+    if (scoreMarksDir) {
+        sourceSets.main.assets.srcDir(scoreMarksDir)
     }
 
     buildTypes {

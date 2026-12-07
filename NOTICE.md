@@ -6,6 +6,7 @@ Telly's own code, documentation and Telly character art are under the [MIT licen
 
 - **TMDB.** Titles, artwork, logos, ratings, trailers and people come from [The Movie Database](https://www.themoviedb.org) API. Telly uses the TMDB API but is not endorsed or certified by TMDB. Telly shows this notice and TMDB's logo (`tmdb_credit.png`) in its Settings, as TMDB's terms require. You need your own API token.
 - **JustWatch.** US streaming availability comes from JustWatch, through TMDB's watch-provider data and title pages. Credited in Settings.
+- **MDBList.** [MDBList](https://mdblist.com) supplies IMDb user ratings and Rotten Tomatoes audience scores for the optional review score feature, which uses your personal API key.
 - **Open-Meteo.** Local weather on the ambient screen comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - **YouTube.** Trailers play in YouTube's embedded player, unmodified, under YouTube's terms.
 
@@ -19,6 +20,8 @@ Telly's own code, documentation and Telly character art are under the [MIT licen
 ## Trademarks
 
 App and service names and logos (Netflix, Prime Video, Hulu, Disney+, HBO Max, Peacock, Apple TV, YouTube and others) are trademarks of their owners. Telly shows them only to identify the apps installed on the TV and the services that carry a title. Telly is not affiliated with, endorsed by or sponsored by any of them, by Google, or by Apple. "Apple TV" and "tvOS" are trademarks of Apple Inc.; Telly's design follows the Apple TV app's published patterns but contains none of Apple's assets.
+
+IMDb and Rotten Tomatoes are trademarks of their respective owners. Personal builds can use the yellow badge from the [IMDb Brand Toolkit](https://brand.imdb.com/) and the red and green Popcornmeter icons from [Rotten Tomatoes](https://www.rottentomatoes.com/help_desk/licensing). The source tree supplies Telly's own [star](app/src/main/res/drawable/ic_pick.xml) and [popcorn bucket](app/src/main/res/drawable/ic_popcorn.xml).
 
 ## Prior work
 
