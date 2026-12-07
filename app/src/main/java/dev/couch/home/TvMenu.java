@@ -129,13 +129,7 @@ final class TvMenu extends FrameLayout {
         heading.setSingleLine(true);
         heading.setPadding(Tv.dp(getContext(), 12), 0, Tv.dp(getContext(), 12), Tv.dp(getContext(), 8));
         panel.addView(heading);
-        boolean wide = false;
-        for (Item item : items) {
-            panel.addView(item.pick != null ? thumbsRow(item) : row(item));
-            wide |= item.pick != null;
-        }
-        // Room for the thumbs and their words beside them.
-        panel.getLayoutParams().width = Tv.dp(getContext(), wide ? 252 : 220);
+        for (Item item : items) panel.addView(item.pick != null ? thumbsRow(item) : row(item));
         open = true;
         animate().cancel();
         panel.animate().cancel();
@@ -274,7 +268,7 @@ final class TvMenu extends FrameLayout {
         int[] focused = {-1};
         List<View> segments = new java.util.ArrayList<>();
         Runnable say = () -> words.setText(item.says[Math.max(0, focused[0])]);
-        // The words: a choice of their own (Already Watched), or a caption that follows the thumbs.
+        // The words: a choice of their own (Watched), or a caption that follows the thumbs.
         android.graphics.drawable.GradientDrawable wordsBg = Tv.rowSurface(ctx, false, 0x00000000);
         words.setBackground(wordsBg);
         if (item.labelPicks) {

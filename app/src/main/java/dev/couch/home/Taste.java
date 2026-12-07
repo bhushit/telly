@@ -82,12 +82,12 @@ final class Taste {
     }
 
     /**
-     * Already Watched for a title we haven't watched on this TV: the words mark it watched; a thumb marks it watched
+     * Watched, for a title we haven't watched on this TV: the words mark it watched; a thumb marks it watched
      * and rates it. {@code seen} gets the rating (0 for none) after it's saved.
      */
     static TvMenu.Item seen(Context ctx, String title, String key, Discovery.Pick pick, String where,
             java.util.function.IntConsumer seen) {
-        String[] says = {"Already Watched", "Watched, liked it", "Watched, didn't like it"};
+        String[] says = {"Watched", "Liked it", "Didn't like it"};
         return TvMenu.Item.thumbs(NONE, says, true, m -> {
             if (m != NONE) put(ctx, title, key, pick, m, where);
             seen.accept(m);
