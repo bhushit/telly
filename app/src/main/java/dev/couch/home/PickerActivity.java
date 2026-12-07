@@ -445,7 +445,7 @@ public final class PickerActivity extends Activity {
         // A rating is about the title, not its trailer: thumbs on their own only once we've watched it here;
         // otherwise they come with Already Watched ("we've seen it, and liked it").
         boolean watched = Taste.watched(this, p.title);
-        if (watched) items.add(Taste.rate(this, p.title, p.key, p, "pick_tonight", toast::flash));
+        if (watched) items.add(Taste.rate(this, p.title, -1, p.key, p, "pick_tonight", toast::flash));
         items.add(new TvMenu.Item("More Like This", () -> moreLike(p)));
         if (watched) items.add(new TvMenu.Item("Watched", () -> alreadyWatched(p, Taste.NONE)));
         else items.add(Taste.seen(this, p.title, p.key, p, "pick_tonight", mark -> alreadyWatched(p, mark)));

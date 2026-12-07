@@ -401,7 +401,7 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
                 host.start(ReelActivity.intent(ctx, reel))));
         // Thumbs alone once we've watched it (Watch History or Continue Watching); before that, with Already Watched.
         if (Taste.watched(ctx, p.title) || inContinueWatching(p.title))
-            choices.add(Taste.rate(ctx, p.title, p.key, p, "home", toast::flash));
+            choices.add(Taste.rate(ctx, p.title, -1, p.key, p, "home", toast::flash));
         else choices.add(Taste.seen(ctx, p.title, p.key, p, "home", mark -> {
             Signals.log(ctx, "already_watched", p, "home", null);
             History.mark(ctx, p, "home");
@@ -430,7 +430,8 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         choices.add(new TvMenu.Item((item.type == WatchItem.TYPE_CONTINUE ? "Resume in " : "Play in ") + app,
                 () -> launchWatchItem(item)));
         if (item.title != null && !item.title.isEmpty())
-            choices.add(Taste.rate(ctx, item.title, null, null, "continue_watching", toast::flash));
+            choices.add(Taste.rate(ctx, item.title, Taste.season(item.season), null, null, "continue_watching",
+                    toast::flash));
         choices.add(new TvMenu.Item("Remove from Continue Watching", () -> {
             int at = items.indexOf(item);
             HiddenWatch.hide(ctx, item);
@@ -440,7 +441,9 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
             toast.flash("Removed " + item.title + " from Continue Watching");
         }));
         cinema.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-        menu.show(anchor, item.title, choices,
+        // A show's season is what the thumbs rate, so the heading names it.
+        int season = Taste.season(item.season);
+        menu.show(anchor, season >= 0 ? item.title + " · Season " + season : item.title, choices,
                 () -> cinema.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS));
     }
 

@@ -692,14 +692,16 @@ public final class HistoryActivity extends Activity {
         });
         row.setOnClickListener(v -> {
             List<TvMenu.Item> choices = new ArrayList<>();
-            // Rate the show or film, not the one viewing; YouTube and app time have nothing to rate.
-            if (WatchShelf.SHOW.equals(c.kind) || WatchShelf.FILM.equals(c.kind))
-                choices.add(Taste.rate(this, c.title, null, null, "watch_history", toast::flash));
+            // Rate the film, or this viewing's season of a show (seasons differ); never the one episode. YouTube and app
+            // time have nothing to rate.
+            boolean show = WatchShelf.SHOW.equals(c.kind);
+            int season = show ? e.optInt("season", -1) : -1;
+            if (show || WatchShelf.FILM.equals(c.kind))
+                choices.add(Taste.rate(this, c.title, season, null, null, "watch_history", toast::flash));
             choices.add(new TvMenu.Item("Remove from Watch History", () -> remove(e, c, row, items)));
-            // The show's name too: Like rates the show, Remove takes off this one viewing.
+            // The heading names what the thumbs rate: the show's season (or the show, if its season isn't known).
             String one = WatchShelf.entryName(e);
-            menu.show(row, WatchShelf.SHOW.equals(c.kind) && !one.equals(c.title) ? c.title + " · " + one : one,
-                    choices, null);
+            menu.show(row, show ? c.title + (season >= 0 ? " · Season " + season : "") : one, choices, null);
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(2);
