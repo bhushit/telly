@@ -1127,13 +1127,24 @@ public final class HistoryActivity extends Activity {
             name.setText("Season " + season);
             name.setSingleLine(true);
             row.addView(name, new LinearLayout.LayoutParams(dp(84), -2));
-            r.dots = new EpisodeDots(this);
-            r.dots.setStates(TitleFacts.states(f, q.watched, season));
-            row.addView(r.dots, new LinearLayout.LayoutParams(0, -2, 1f));
+            // A bar and a count, not a dot per episode: a long show is mostly whole seasons, watched or not.
+            int[] states = TitleFacts.states(f, q.watched, season);
+            int done = 0;
+            for (int st : states) if (st == TitleFacts.DONE) done++;
+            BarProgressView bar = new BarProgressView(this);
+            bar.setProgress(states.length == 0 ? 0f : (float) done / states.length);
+            row.addView(bar, new LinearLayout.LayoutParams(0, dp(4), 1f));
+            TextView count = Tv.text(this, Tv.Type.DETAIL);
+            count.setText(done == 0 ? "" : done == states.length ? "All " + done : done + " of " + states.length);
+            count.setGravity(Gravity.END);
+            LinearLayout.LayoutParams ca = new LinearLayout.LayoutParams(dp(56), -2);
+            ca.leftMargin = dp(10);
+            row.addView(count, ca);
             Tv.FocusPaint paint = fr -> {
                 bg.setColor(Tv.blend(0x00FFFFFF, Tv.FOCUS_FILL, fr));
                 name.setTextColor(Tv.blend(Tv.Type.ROW.color, Tv.FOCUS_INK, fr));
-                r.dots.setInk(Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, fr));
+                count.setTextColor(Tv.blend(Tv.Type.DETAIL.color, Tv.FOCUS_INK, fr));
+                bar.setInk(Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, fr));
             };
             paint.apply(0f);
             row.setOnFocusChangeListener((v, has) -> Tv.focus(row, has, paint));
