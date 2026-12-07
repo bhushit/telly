@@ -160,6 +160,10 @@ What this TV has watched, from the watch history Telly keeps (`History`, `Viewin
 - **OK on a viewing** offers *Remove from Watch History* (`TvMenu`) for one that's wrong. A toast confirms it, and the page rebuilds when the sheet closes. A removal is a line added to the history, never an edit.
 - With nothing yet: "Nothing yet. Shows, films and videos watched on this TV appear here a minute after they end."
 
+## Test mode
+
+While an agent tests on the TV (`TestMode`, switched over adb; see AGENTS.md), Telly's trailers play muted and a pill sits in the bottom-right corner, in the margin TV screens keep clear: a 6 dp red dot (`Tv.TESTING_DOT`) and "Telly is being tested" in the label style, on a dark rounded fill (`Tv.TESTING_FILL`), 14 dp from the right edge and 10 dp from the bottom. It's drawn by the Home Button helper as an accessibility overlay, so it shows over other apps too, and it never takes focus or touches. Still, not animated: it can stay up for two hours over video, and a moving dot would redraw every frame. It goes when test mode is switched off or runs out after two hours.
+
 ## Like and Dislike
 
 Our opinion of a show or film we've watched, one mark per title, for Personal picks (`Taste`). A rating is about the title itself, never the pick or its trailer (decided 2026-12-06): reacting to a trailer is Save, More Like This and Not Interested.

@@ -49,6 +49,8 @@ final class Tv {
     /** Pick Tonight: the trailer box's width (16:9), and the text column beside it. */
     static final int PREVIEW = 496, PREVIEW_COPY = 320;
     /** A side sheet listing a card's items, such as Watch History's viewings of one show. */
+    /** Test mode's banner: a dark pill and a small red dot (see TestMode). */
+    static final int TESTING_FILL = 0xB3000000, TESTING_DOT = 0xFFE5484D;
     static final int SHEET = 380;
     /** A title logo on a Telly Awards card: bigger than the hero's, since it's the card's one subject. */
     static final int STORY_LOGO_W = 360, STORY_LOGO_H = 110;

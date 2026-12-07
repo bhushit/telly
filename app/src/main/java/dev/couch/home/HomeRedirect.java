@@ -5,6 +5,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
+import android.graphics.PixelFormat;
+import android.view.Gravity;
+import android.view.WindowManager;
+import android.view.View;
 import android.os.Looper;
 import android.os.UserManager;
 import android.provider.Settings;
@@ -36,6 +40,9 @@ public final class HomeRedirect extends AccessibilityService {
     private String lastWindow = "";
     /** The running helper, for {@link #readTitle}; null while it is off. Touched on the main thread only. */
     private static HomeRedirect running;
+    /** Test mode's banner while it shows, and the check that takes it down when test mode runs out. */
+    private View banner;
+    private final Runnable expire = this::refreshBanner;
     private final Runnable recheck = () -> {
         if (GOOGLE_HOME.equals(lastWindow) && !HomeActivity.inFront) openCouch("again");
     };
@@ -74,9 +81,49 @@ public final class HomeRedirect extends AccessibilityService {
     protected void onServiceConnected() {
         super.onServiceConnected();
         running = this;
+        refreshBanner();
         main.postDelayed(() -> {
             if (!HomeActivity.inFront && GOOGLE_HOME.equals(frontScreen())) openCouch("connected");
         }, 1500);
+    }
+
+    /** Test mode was switched on or off: show or take down the banner. Safe to call from any thread. */
+    static void testModeChanged() {
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (running != null) running.refreshBanner();
+        });
+    }
+
+    /**
+     * Shows test mode's banner over every app (an accessibility overlay needs no other permission) in the bottom-right
+     * corner, in the margin TV screens keep clear, or takes it down; and takes it down by itself when test mode runs out.
+     */
+    private void refreshBanner() {
+        main.removeCallbacks(expire);
+        WindowManager wm = getSystemService(WindowManager.class);
+        boolean on = TestMode.on(this);
+        try {
+            if (on && banner == null) {
+                banner = TestMode.banner(this);
+                WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
+                        WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+                        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                        PixelFormat.TRANSLUCENT);
+                lp.gravity = Gravity.BOTTOM | Gravity.END;
+                lp.x = Tv.dp(this, 14);
+                lp.y = Tv.dp(this, 10);
+                wm.addView(banner, lp);
+            } else if (!on && banner != null) {
+                wm.removeView(banner);
+                banner = null;
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "test banner: " + e);
+            banner = null;
+        }
+        if (on) main.postDelayed(expire, Math.max(1000, TestMode.until(this) - System.currentTimeMillis() + 500));
     }
 
     /** The activity that last came to the front in the past ten minutes, or "" if unknown. */
@@ -106,6 +153,15 @@ public final class HomeRedirect extends AccessibilityService {
     public void onDestroy() {
         if (running == this) running = null;
         main.removeCallbacks(recheck);
+        main.removeCallbacks(expire);
+        if (banner != null) {
+            try {
+                getSystemService(WindowManager.class).removeView(banner);
+            } catch (RuntimeException ignored) {
+                // Already gone with the service.
+            }
+            banner = null;
+        }
         super.onDestroy();
     }
 

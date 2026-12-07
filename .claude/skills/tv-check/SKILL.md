@@ -27,12 +27,12 @@ adb -s $TV shell "dumpsys power | grep -m1 mWakefulness; dumpsys media_session |
 
 - If the TV is **awake and something is PLAYING (state 3)**, ask the user before taking over.
 - If the TV is **asleep**, waking it for testing is fine: `input keyevent KEYCODE_WAKEUP`.
-- **Test quietly.** Trailers play with sound, and someone at home who doesn't know the TV is being tested can be startled by it. Before anything plays, turn on Telly's quiet mode, which plays its trailers muted:
+- **Turn on test mode** before anything plays. Telly's trailers then play muted (someone at home who doesn't know the TV is being tested can be startled by a trailer's sound), and a small pill in the bottom-right corner, "Telly is being tested", shows over every app so they know why the TV is moving by itself:
   ```sh
-  adb -s $TV shell am broadcast -a dev.couch.home.DUMP -n dev.couch.home/.DumpReceiver --ez quiet true
-  adb -s $TV logcat -d -s CouchDump:I | grep quiet | tail -1   # should say "quiet: true"
+  adb -s $TV shell am broadcast -a dev.couch.home.DUMP -n dev.couch.home/.DumpReceiver --ez testing true
+  adb -s $TV logcat -d -s CouchDump:I | grep testing | tail -1   # should say "testing: true"
   ```
-  Don't use the remote's mute key (`KEYCODE_VOLUME_MUTE`) for this. With the TV awake, the box doesn't control the volume: the key goes to the TV over HDMI-CEC as a toggle, and there's no way to read back whether the TV is muted, so you can't be sure of leaving it as you found it. Quiet mode covers Telly's own players only (Pick Tonight and the full-screen trailer); if a test opens another app that plays, keep it short. It switches itself off after two hours in case it's forgotten.
+  The pill shows in your screenshots too; ignore it when reviewing. It needs the Home Button helper to be on (it draws the pill). Don't use the remote's mute key (`KEYCODE_VOLUME_MUTE`) instead: with the TV awake, the box doesn't control the volume, the key goes to the TV over HDMI-CEC as a toggle, and there's no way to read back whether the TV is muted. Test mode mutes Telly's own players only (Pick Tonight and the full-screen trailer); if a test opens another app that plays, keep it short. It switches itself off after two hours in case it's forgotten.
 
 Open Home: `adb -s $TV shell am start -n dev.couch.home/.HomeActivity`. After an install that changes discovery data, allow about 25 s for the refresh. `logcat -d | grep CouchDiscovery` shows `Refreshed US edition: N titles`.
 
@@ -87,7 +87,7 @@ Fix what's off, rebuild and shoot again. Report what you observed, not what you 
 
 ## 5. Finish
 
-- Turn quiet mode off (`--ez quiet false`, then the log should say "quiet: false") before putting the TV to sleep or handing it back, so trailers have sound again for the household.
+- Turn test mode off (`--ez testing false`, then the log should say "testing: false" and the pill is gone) before putting the TV to sleep or handing it back.
 - Put the TV back to sleep if you woke it: `input keyevent KEYCODE_SLEEP`. Confirm `mWakefulness=Asleep`.
 - Share the final screenshots as Markdown links. If the change alters a screen pictured in `design/reference/`, replace the matching `couch-*.jpg` there (1600 px wide JPEG) and update its notes.
 - Delete `/tmp/couch-check`.
