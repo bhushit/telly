@@ -127,6 +127,29 @@ final class History implements Viewing.Sink {
         me.h.post(() -> me.append(o));
     }
 
+    /**
+     * Seasons of a show we watched before Telly could see (from Watch History's progress page): one mark per season,
+     * with no viewing time, so they count for progress and what's next but never as time watched. Returns the marks,
+     * for the page to show at once; {@code written} runs once they're on disk.
+     */
+    static List<JSONObject> markSeasons(Context ctx, String title, String key, List<Integer> seasons, String source,
+            Runnable written) {
+        History me = get(ctx);
+        long now = System.currentTimeMillis();
+        List<JSONObject> marks = new ArrayList<>();
+        for (int s : seasons) {
+            JSONObject o = Signals.with("type", "marked", "id", "marked@" + now + "s" + s, "t", now, "title", title,
+                    "kind", "show", "season", s, "whole_season", true, "source", source);
+            if (key != null) put(o, "key", key);
+            marks.add(o);
+        }
+        me.h.post(() -> {
+            for (JSONObject o : marks) me.append(o);
+            if (written != null) written.run();
+        });
+        return marks;
+    }
+
     /** Takes an entry out of the history, from the Watch History page; {@code written} runs once it's on disk. */
     static void remove(Context ctx, String id, Runnable written) {
         History me = get(ctx);

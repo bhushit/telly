@@ -18,6 +18,14 @@ final class TitleFacts {
     static final int NONE = 0, PART = 1, DONE = 2;
     /** Watched this far, an episode counts as watched even if the app never said it finished. */
     static final double NEARLY_DONE = .85;
+    /** In {@link #watched}, the "episode" that stands for a whole season marked as watched. */
+    static final int WHOLE = 0;
+
+    /** Whether a season was marked as watched as a whole. */
+    static boolean whole(TreeMap<Integer, TreeMap<Integer, Integer>> watched, int season) {
+        TreeMap<Integer, Integer> eps = watched.get(season);
+        return eps != null && eps.containsKey(WHOLE);
+    }
 
     /** Episodes per season (specials left out), in order. */
     final TreeMap<Integer, Integer> seasons = new TreeMap<>();
@@ -49,6 +57,11 @@ final class TitleFacts {
         TreeMap<Integer, TreeMap<Integer, Integer>> out = new TreeMap<>();
         for (JSONObject e : entries) {
             int s = e.optInt("season", -1), ep = e.optInt("episode", -1);
+            // A season marked as watched (we saw it before Telly): every episode, recorded as episode 0.
+            if (s > 0 && e.optBoolean("whole_season")) {
+                out.computeIfAbsent(s, k -> new TreeMap<>()).put(WHOLE, DONE);
+                continue;
+            }
             if (s < 0 || ep < 0) continue;
             Map<Integer, Integer> eps = out.computeIfAbsent(s, k -> new TreeMap<>());
             // Finished, or near enough: apps often stop reporting before the credits.
@@ -82,8 +95,10 @@ final class TitleFacts {
     static Next next(TitleFacts f, TreeMap<Integer, TreeMap<Integer, Integer>> watched, String app, long now) {
         if (watched.isEmpty()) return null;
         int s = watched.lastKey(), e = watched.get(s).lastKey();
+        boolean whole = whole(watched, s);
+        if (whole) e = f != null && f.seasons.containsKey(s) ? f.seasons.get(s) : Math.max(e, 1);
         String on = app == null || app.isEmpty() ? "" : "On " + app;
-        if (watched.get(s).get(e) != DONE) return new Next("Finish S" + s + " E" + e, on.isEmpty() ? "Partway through" : "Partway through · " + app, s, true);
+        if (!whole && watched.get(s).get(e) != DONE) return new Next("Finish S" + s + " E" + e, on.isEmpty() ? "Partway through" : "Partway through · " + app, s, true);
         if (f == null) return null;
         int[] cand = null;
         Integer count = f.seasons.get(s);
@@ -120,6 +135,10 @@ final class TitleFacts {
                 : eps == null || eps.isEmpty() ? 0 : ((TreeMap<Integer, Integer>) eps).lastKey();
         if (eps != null && !eps.isEmpty()) count = Math.max(count, ((TreeMap<Integer, Integer>) eps).lastKey());
         int[] out = new int[count];
+        if (whole(watched, season)) {
+            java.util.Arrays.fill(out, DONE);
+            return out;
+        }
         if (eps != null) for (Map.Entry<Integer, Integer> x : eps.entrySet())
             if (x.getKey() >= 1 && x.getKey() <= count) out[x.getKey() - 1] = x.getValue();
         return out;

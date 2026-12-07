@@ -191,7 +191,8 @@ final class WatchShelf {
 
     /** One viewing in the card's list: its name ("S1 E10 · Chapter 10", a video's title, "Short"). */
     static String entryName(JSONObject e) {
-        if ("marked".equals(e.optString("type"))) return "Marked as watched";
+        if ("marked".equals(e.optString("type")))
+            return e.optBoolean("whole_season") ? "Season " + e.optInt("season") + " · marked as watched" : "Marked as watched";
         if ("short".equals(e.optString("kind"))) return "A Short";
         String ep = episode(e);
         String name = e.optString("episode_title", "");

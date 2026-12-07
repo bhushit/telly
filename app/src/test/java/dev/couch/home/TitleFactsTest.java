@@ -64,6 +64,18 @@ public class TitleFactsTest {
         assertEquals(TitleFacts.DONE, (int) TitleFacts.watched(List.of(e)).get(1).get(2));
     }
 
+    private static JSONObject marked(int season) throws Exception {
+        return new JSONObject().put("type", "marked").put("season", season).put("whole_season", true);
+    }
+
+    @Test public void markedSeasonsCountAsWatched() throws Exception {
+        TreeMap<Integer, TreeMap<Integer, Integer>> w = TitleFacts.watched(Arrays.asList(marked(1)));
+        assertArrayEquals(new int[] {2, 2, 2, 2, 2, 2, 2, 2}, TitleFacts.states(show(TWO_SEASONS), w, 1));
+        // Season 1 marked: next is season 2's first episode.
+        TitleFacts.Next n = TitleFacts.next(show(TWO_SEASONS), w, "Hulu", NOW);
+        assertEquals("Next: S2 E1", n.line);
+    }
+
     @Test public void noEpisodesNothingToSay() {
         assertNull(TitleFacts.next(null, TitleFacts.watched(new ArrayList<>()), "", NOW));
     }
