@@ -75,8 +75,9 @@ public final class HistoryActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (menu.isShowing()) menu.dismiss();
-        else if (sheet != null) closeSheet();
-        else super.onBackPressed();
+        else if (sheet != null) {
+            if (!backToQuick()) closeSheet();
+        } else super.onBackPressed();
     }
 
     private int dp(float v) {
@@ -583,10 +584,16 @@ public final class HistoryActivity extends Activity {
 
     // ---------------------------------------------------------------- the viewings behind a card
 
-    /** A title's TMDB key ("tv/1234") and, for a show, its facts, by "tv|Title"; looked up once per run. */
-    private static final Map<String, Object[]> FACTS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** What TMDB told us about a title, by "tv|Title": its details as a Pick, a show's facts and its top cast. */
+    private static final class Known {
+        Discovery.Pick pick;
+        TitleFacts facts;
+        String cast = "";
+    }
 
-    /** One row of the side panel, and the parts its focus repaints. */
+    private static final Map<String, Known> KNOWN = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** One focusable row of the side panel, and the parts its focus repaints. */
     private static final class SheetRow {
         LinearLayout view;
         TextView name, detail;
@@ -594,71 +601,187 @@ public final class HistoryActivity extends Activity {
         ImageView badge;
     }
 
-    /** What the side panel learns once TMDB answers, for its rows to use. */
-    private static final class Learned {
-        String key;
-        boolean done;
+    /** The open side panel: its card, the views TMDB fills in, and the viewings list behind its last row. */
+    private final class Quick {
+        WatchShelf.Card c;
+        boolean show, film;
+        java.util.TreeMap<Integer, java.util.TreeMap<Integer, Integer>> watched;
+        Known known;
+        boolean asked;
+        ImageView poster, mark;
+        TextView title, meta, where, next, story, cast;
+        LinearLayout buttons, items, viewingsList;
+        TextView primaryLabel;
+        View trailer;
+        ScrollView front, back;
+        final Map<Integer, SheetRow> seasons = new java.util.TreeMap<>();
     }
 
+    private Quick quick;
+
     /**
-     * A panel at the right: everything about one show or film. Where it came from, what's next, each season we
-     * watched as a row of episode dots (OK rates the season), More Like This (into Pick Tonight), then the viewings
-     * (OK offers to remove one). Built to take more sections later, like a detailed rating.
+     * A side panel at the right: a quick look at one show or film, to glance at and move on. Its poster, title and
+     * facts, where it's on and where it came from; Watch (or Resume), its trailer and More Like This; what's next,
+     * the story and top cast; each season as a line of episode dots (OK rates it); and the viewings folded into one
+     * row that opens them. Built to take more later, like a detailed rating.
      */
     private void openSheet(WatchShelf.Card c, View anchor, LinearLayout block) {
         if (sheet != null) return;
         root.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         sheet = new FrameLayout(this);
-        FrameLayout mine = sheet;
         sheet.setBackgroundColor(0x59000000);
         sheet.setClickable(true);
+        Quick q = new Quick();
+        quick = q;
+        q.c = c;
+        q.show = WatchShelf.SHOW.equals(c.kind);
+        q.film = WatchShelf.FILM.equals(c.kind);
+        q.watched = TitleFacts.watched(c.entries);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(Tv.panel(this, 18));
         panel.setElevation(dp(16));
-        panel.setPadding(dp(14), dp(18), dp(14), dp(14));
+        panel.setPadding(dp(18), dp(18), dp(18), dp(14));
         FrameLayout.LayoutParams pp = new FrameLayout.LayoutParams(dp(Tv.SHEET), -1, Gravity.END);
         pp.setMargins(0, dp(Tv.SAFE_BOTTOM), dp(Tv.INSET), dp(Tv.SAFE_BOTTOM));
         sheet.addView(panel, pp);
+        FrameLayout pages = new FrameLayout(this);
+        panel.addView(pages, new LinearLayout.LayoutParams(-1, 0, 1f));
 
-        TextView title = Tv.text(this, Tv.Type.HEADER);
-        title.setText(c.title);
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        title.setPadding(dp(10), 0, dp(10), 0);
-        panel.addView(title);
-        TextView sub = Tv.text(this, Tv.Type.DETAIL);
-        List<String> bits = new ArrayList<>();
-        bits.add(c.entries.size() + (c.entries.size() == 1 ? " viewing" : " viewings"));
-        if (c.playedMs > 0) bits.add(WatchShelf.duration(c.playedMs) + " watched");
-        String from = cameFrom(c);
-        if (from != null) bits.add(from);
-        sub.setText(TextUtils.join(" · ", bits));
-        sub.setPadding(dp(10), dp(5), dp(10), dp(12));
-        panel.addView(sub);
+        // The quick look.
+        q.front = new ScrollView(this);
+        q.front.setVerticalScrollBarEnabled(false);
+        q.front.setFocusable(false);
+        LinearLayout body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        q.front.addView(body, new ViewGroup.LayoutParams(-1, -2));
+        pages.addView(q.front, new FrameLayout.LayoutParams(-1, -1));
 
-        ScrollView list = new ScrollView(this);
-        list.setVerticalScrollBarEnabled(false);
-        list.setFocusable(false);
-        list.setClipToPadding(false);
-        LinearLayout items = new LinearLayout(this);
-        items.setOrientation(LinearLayout.VERTICAL);
-        list.addView(items, new ViewGroup.LayoutParams(-1, -2));
-        panel.addView(list, new LinearLayout.LayoutParams(-1, 0, 1f));
-
-        boolean show = WatchShelf.SHOW.equals(c.kind), film = WatchShelf.FILM.equals(c.kind);
-        java.util.TreeMap<Integer, java.util.TreeMap<Integer, Integer>> watched = TitleFacts.watched(c.entries);
-        Learned learned = new Learned();
-        Map<Integer, SheetRow> seasonRows = new java.util.TreeMap<>();
-        if (show) for (int s : watched.keySet()) {
-            SheetRow r = seasonRow(c, s, TitleFacts.states(null, watched, s), learned, items);
-            seasonRows.put(s, r);
-            items.addView(r.view);
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        body.addView(head);
+        boolean art = q.show || q.film;
+        if (art) {
+            q.poster = new ImageView(this);
+            q.poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            GradientDrawable pb = new GradientDrawable();
+            pb.setCornerRadius(dp(10));
+            pb.setColor(Tv.GLASS);
+            q.poster.setBackground(pb);
+            q.poster.setClipToOutline(true);
+            LinearLayout.LayoutParams posterAt = new LinearLayout.LayoutParams(dp(POSTER_W), dp(POSTER_W * 3 / 2));
+            posterAt.rightMargin = dp(14);
+            head.addView(q.poster, posterAt);
+            // The poster the page already shows (TMDB's, or else the app's own art) until TMDB answers.
+            String cached = art().getString(artKey(c), null);
+            if (cached == null || cached.isEmpty()) cached = c.entries.isEmpty() ? "" : c.entries.get(0).optString("poster", "");
+            if (!cached.isEmpty()) ImageLoader.shared(this).into(q.poster, cached, dp(POSTER_W), null);
         }
-        if (film) items.addView(filmRow(c, learned, items).view);
-        if (show || film) items.addView(moreLikeRow(c, learned, items).view);
-        if (items.getChildCount() > 0) items.addView(sectionLabel("Viewings"));
-        for (JSONObject e : c.entries) items.addView(viewing(e, c, items, anchor));
+        LinearLayout facts = new LinearLayout(this);
+        facts.setOrientation(LinearLayout.VERTICAL);
+        head.addView(facts, new LinearLayout.LayoutParams(0, -2, 1f));
+        q.title = Tv.text(this, Tv.Type.HEADER);
+        q.title.setText(c.title);
+        q.title.setMaxLines(2);
+        q.title.setEllipsize(TextUtils.TruncateAt.END);
+        facts.addView(q.title);
+        q.meta = line(facts, Tv.Type.DETAIL, 4);
+        LinearLayout whereRow = new LinearLayout(this);
+        whereRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams wa = new LinearLayout.LayoutParams(-1, -2);
+        wa.topMargin = dp(8);
+        facts.addView(whereRow, wa);
+        q.mark = new ImageView(this);
+        q.mark.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        GradientDrawable mb = new GradientDrawable();
+        mb.setCornerRadius(dp(4));
+        mb.setColor(0xFF141A22);
+        q.mark.setBackground(mb);
+        q.mark.setClipToOutline(true);
+        q.mark.setVisibility(View.GONE);
+        LinearLayout.LayoutParams ma = new LinearLayout.LayoutParams(dp(16), dp(16));
+        ma.rightMargin = dp(6);
+        whereRow.addView(q.mark, ma);
+        q.where = Tv.text(this, Tv.Type.DETAIL);
+        q.where.setSingleLine(true);
+        whereRow.addView(q.where);
+        JSONObject latest = c.entries.isEmpty() ? null : c.entries.get(0);
+        String app = latest == null ? "" : latest.optString("app", "");
+        q.where.setText(app.isEmpty() ? "" : "Watched on " + app);
+        String from = cameFrom(c);
+        if (from != null) line(facts, Tv.Type.DETAIL, 4).setText(from);
+        // Before TMDB answers: what we know ourselves.
+        q.meta.setText(localMeta(c));
+
+        q.buttons = new LinearLayout(this);
+        q.buttons.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams ba = new LinearLayout.LayoutParams(-1, dp(Tv.BUTTON));
+        ba.topMargin = dp(16);
+        body.addView(q.buttons, ba);
+        View primary = pill(q.buttons, R.drawable.ic_play, primaryWords(q, null), () -> watch(q));
+        q.primaryLabel = (TextView) primary.getTag();
+        if (art) {
+            q.trailer = pill(q.buttons, R.drawable.ic_trailer, null, () -> {
+                if (q.known != null && q.known.pick != null && !q.known.pick.trailer.isEmpty())
+                    startActivity(new android.content.Intent(this, TrailerActivity.class).putExtra("video", q.known.pick.trailer));
+            });
+            q.trailer.setVisibility(View.GONE);
+            pill(q.buttons, R.drawable.ic_pick, "More Like This", () -> {
+                if (q.known != null && q.known.pick != null) startActivity(PickerActivity.like(this, q.known.pick.key));
+                else toast.flash(q.asked ? "Couldn't find " + c.title + " to match" : "Still looking it up…");
+            });
+        }
+
+        q.next = line(body, Tv.Type.ROW, 14);
+        q.next.setVisibility(View.GONE);
+        q.story = line(body, Tv.Type.DETAIL, 10);
+        q.story.setMaxLines(3);
+        q.story.setSingleLine(false);
+        q.story.setVisibility(View.GONE);
+        q.cast = line(body, Tv.Type.DETAIL, 8);
+        q.cast.setMaxLines(2);
+        q.cast.setSingleLine(false);
+        q.cast.setVisibility(View.GONE);
+
+        q.items = new LinearLayout(this);
+        q.items.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams ia = new LinearLayout.LayoutParams(-1, -2);
+        ia.topMargin = dp(12);
+        body.addView(q.items, ia);
+        if (q.show) for (int season : q.watched.keySet()) addSeason(q, season, -1);
+        if (q.film) {
+            SheetRow r = sheetRow("Your rating", ratingWords(Taste.of(this, c.title)), q.items);
+            showMark(r, Taste.of(this, c.title));
+            r.view.setOnClickListener(v -> rateMenu(q, r, -1));
+            q.items.addView(r.view);
+        }
+        SheetRow all = sheetRow(c.entries.size() == 1 ? "1 viewing" : c.entries.size() + " viewings",
+                latest == null ? "" : "Latest " + WatchShelf.entryDetail(latest, tz), q.items);
+        all.view.setOnClickListener(v -> showViewings(q, anchor));
+        q.items.addView(all.view);
+        wireButtons(q);
+
+        // The viewings, one level down.
+        q.back = new ScrollView(this);
+        q.back.setVerticalScrollBarEnabled(false);
+        q.back.setFocusable(false);
+        q.back.setVisibility(View.GONE);
+        LinearLayout backBody = new LinearLayout(this);
+        backBody.setOrientation(LinearLayout.VERTICAL);
+        TextView vh = Tv.text(this, Tv.Type.HEADER);
+        vh.setText("Viewings");
+        vh.setPadding(dp(10), 0, dp(10), dp(4));
+        backBody.addView(vh);
+        TextView vs = Tv.text(this, Tv.Type.DETAIL);
+        vs.setText(c.title + (c.playedMs > 0 ? " · " + WatchShelf.duration(c.playedMs) + " watched" : ""));
+        vs.setPadding(dp(10), 0, dp(10), dp(10));
+        backBody.addView(vs);
+        q.viewingsList = new LinearLayout(this);
+        q.viewingsList.setOrientation(LinearLayout.VERTICAL);
+        backBody.addView(q.viewingsList);
+        q.back.addView(backBody, new ViewGroup.LayoutParams(-1, -2));
+        pages.addView(q.back, new FrameLayout.LayoutParams(-1, -1));
+        for (JSONObject e : c.entries) q.viewingsList.addView(viewing(e, c, q.viewingsList, anchor));
 
         stage.addView(sheet, stage.indexOfChild(menu), new FrameLayout.LayoutParams(-1, -1));
         if (Tv.motion()) {
@@ -667,10 +790,143 @@ public final class HistoryActivity extends Activity {
             panel.setTranslationX(dp(24));
             panel.animate().translationX(0).setDuration(Tv.STANDARD).setInterpolator(Tv.ENTER).start();
         }
-        View first = firstFocusable(items);
-        if (first != null) first.requestFocus();
+        primary.requestFocus();
         sheet.setTag(anchor);
-        if (show || film) learn(c, show, watched, items, seasonRows, learned, mine);
+        if (art) learn(q);
+    }
+
+    /** The poster's width in the side panel. */
+    private static final int POSTER_W = 96;
+
+    private TextView line(LinearLayout parent, Tv.Type type, int topDp) {
+        TextView t = Tv.text(this, type);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(topDp);
+        parent.addView(t, lp);
+        return t;
+    }
+
+    /** "Show · 2 seasons" or "Film" from our own viewings, until TMDB gives the year and genres. */
+    private static String localMeta(WatchShelf.Card c) {
+        if (WatchShelf.SHOW.equals(c.kind)) return "TV show";
+        if (WatchShelf.FILM.equals(c.kind)) return "Film";
+        return c.entries.isEmpty() ? "" : c.entries.get(0).optString("app", "");
+    }
+
+    /** The main button's words: pick up where we are, or just watch. */
+    private static String primaryWords(Quick q, TitleFacts.Next next) {
+        if (next != null && next.out && next.line.startsWith("Finish ")) return "Resume " + next.line.substring(7);
+        if (next != null && next.out && next.line.startsWith("Next: ")) return "Play " + next.line.substring(6);
+        return q.film && !q.c.entries.isEmpty() && !q.c.entries.get(0).optBoolean("finished") ? "Resume" : "Watch";
+    }
+
+    /** A button in the panel's row: glass at rest, white when focused. Its label (if any) is its tag. */
+    private View pill(LinearLayout row, int icon, String label, Runnable click) {
+        FrameLayout b = new FrameLayout(this);
+        b.setFocusable(true);
+        ImageView glyph = new ImageView(this);
+        glyph.setImageResource(icon);
+        TextView name = null;
+        if (label != null) {
+            b.setContentDescription(label);
+            LinearLayout inner = new LinearLayout(this);
+            inner.setGravity(Gravity.CENTER);
+            inner.setPadding(dp(14), 0, dp(16), 0);
+            inner.addView(glyph, new LinearLayout.LayoutParams(dp(13), dp(13)));
+            name = Tv.text(this, Tv.Type.BUTTON);
+            name.setText(label);
+            name.setSingleLine(true);
+            LinearLayout.LayoutParams na = new LinearLayout.LayoutParams(-2, -2);
+            na.leftMargin = dp(7);
+            inner.addView(name, na);
+            b.addView(inner, new FrameLayout.LayoutParams(-2, -1, Gravity.CENTER));
+            b.setTag(name);
+        } else {
+            b.setContentDescription("Trailer");
+            b.addView(glyph, new FrameLayout.LayoutParams(dp(16), dp(16), Gravity.CENTER));
+        }
+        Tv.FocusPaint paint = Tv.buttonPaint(b, glyph, name);
+        paint.apply(0f);
+        b.setOnFocusChangeListener((v, has) -> Tv.focus(b, has, paint));
+        b.setOnClickListener(v -> click.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(label != null ? -2 : dp(Tv.BUTTON), dp(Tv.BUTTON));
+        lp.rightMargin = dp(8);
+        row.addView(b, lp);
+        return b;
+    }
+
+    /** Left and Right along the buttons (Left off the first closes the panel); Down to the rows below. */
+    private void wireButtons(Quick q) {
+        for (int i = 0; i < q.buttons.getChildCount(); i++) {
+            View b = q.buttons.getChildAt(i);
+            b.setOnKeyListener((v, k, ev) -> {
+                boolean down = ev.getAction() == KeyEvent.ACTION_DOWN;
+                List<View> shown = new ArrayList<>();
+                for (int j = 0; j < q.buttons.getChildCount(); j++)
+                    if (q.buttons.getChildAt(j).getVisibility() == View.VISIBLE) shown.add(q.buttons.getChildAt(j));
+                int at = shown.indexOf(v);
+                if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    if (down) {
+                        if (at <= 0) closeSheet();
+                        else shown.get(at - 1).requestFocus();
+                    }
+                    return true;
+                }
+                if (k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    if (down && at < shown.size() - 1) shown.get(at + 1).requestFocus();
+                    return true;
+                }
+                if (k == KeyEvent.KEYCODE_DPAD_UP) return true;
+                if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    View first = firstFocusable(q.items);
+                    if (down && first != null) first.requestFocus();
+                    return true;
+                }
+                return false;
+            });
+        }
+    }
+
+    /** Opens the title in its app: the title's own page when TMDB has a link, else the app we watched it in. */
+    private void watch(Quick q) {
+        JSONObject latest = q.c.entries.isEmpty() ? null : q.c.entries.get(0);
+        String pkg = latest == null ? "" : latest.optString("pkg", "");
+        Discovery.Pick p = q.known == null ? null : q.known.pick;
+        if (p != null && p.service != null && pkg.equals(p.service.pkg)) {
+            History.launched(this, p, "watch_history");
+            io.execute(() -> {
+                String link = "";
+                try {
+                    link = Discovery.resolveLink(this, p);
+                } catch (Exception e) {
+                    Log.i(TAG, "Title link unavailable");
+                }
+                String found = link;
+                main.post(() -> {
+                    android.content.Intent target = found.isEmpty() ? null
+                            : new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(found)).setPackage(pkg);
+                    if (target == null || target.resolveActivity(getPackageManager()) == null)
+                        target = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+                    open(target, latest);
+                });
+            });
+            return;
+        }
+        open(pkg.isEmpty() ? null : getPackageManager().getLeanbackLaunchIntentForPackage(pkg), latest);
+    }
+
+    private void open(android.content.Intent target, JSONObject latest) {
+        if (target == null) {
+            toast.flash("Couldn't open " + (latest == null ? "it" : latest.optString("app", "the app")));
+            return;
+        }
+        try {
+            startActivity(target);
+        } catch (RuntimeException e) {
+            toast.flash("Couldn't open " + (latest == null ? "it" : latest.optString("app", "the app")));
+        }
     }
 
     /** Where the card's latest viewing came from, when Telly opened it: "Picked in Pick Tonight". */
@@ -679,148 +935,184 @@ public final class HistoryActivity extends Activity {
             String from = e.optString("from", "");
             if ("pick_tonight".equals(from)) return "Picked in Pick Tonight";
             if ("home".equals(from)) return "Opened from Home";
+            if ("watch_history".equals(from)) return "Opened from Watch History";
         }
         return null;
     }
 
-    /**
-     * Asks TMDB about the title (once per run): its key, for More Like This, and for a show its seasons, which
-     * fill in the episode dots and add the What's Next row at the top.
-     */
-    private void learn(WatchShelf.Card c, boolean show, java.util.TreeMap<Integer, java.util.TreeMap<Integer, Integer>> watched,
-            LinearLayout items, Map<Integer, SheetRow> seasonRows, Learned learned, FrameLayout mine) {
-        String type = show ? "tv" : "movie", id = type + "|" + c.title;
-        Runnable apply = () -> {
-            Object[] known = FACTS.get(id);
-            if (sheet != mine || isDestroyed()) return;
-            learned.done = true;
-            learned.key = known == null ? null : (String) known[0];
-            TitleFacts f = known == null ? null : (TitleFacts) known[1];
-            if (!show) return;
-            JSONObject latest = c.entries.isEmpty() ? null : c.entries.get(0);
-            String app = latest == null ? "" : latest.optString("app", "");
-            TitleFacts.Next next = TitleFacts.next(f, watched, app, System.currentTimeMillis());
-            int at = 0;
-            for (int s : TitleFacts.seasonsToShow(watched, next)) {
-                SheetRow r = seasonRows.get(s);
-                int[] states = TitleFacts.states(f, watched, s);
-                if (r == null) {
-                    r = seasonRow(c, s, states, learned, items);
-                    seasonRows.put(s, r);
-                    items.addView(r.view, at);
-                } else {
-                    r.dots.setStates(states);
-                    r.detail.setText(seasonDetail(states));
-                }
-                at = items.indexOfChild(r.view) + 1;
-            }
-            if (next != null) {
-                String pkg = latest == null ? "" : latest.optString("pkg", "");
-                SheetRow r = sheetRow(next.line, next.detail, items);
-                r.view.setOnClickListener(v -> {
-                    android.content.Intent open = pkg.isEmpty() || !next.out ? null
-                            : getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
-                    if (open == null) return;
-                    try {
-                        startActivity(open);
-                    } catch (RuntimeException ex) {
-                        toast.flash("Couldn't open " + app);
-                    }
-                });
-                items.addView(r.view, 0);
-                if (Tv.motion()) {
-                    r.view.setAlpha(0f);
-                    r.view.animate().alpha(1f).setDuration(Tv.STANDARD).start();
-                }
-            }
-        };
-        if (FACTS.containsKey(id)) {
-            apply.run();
+    /** Asks TMDB about the title once per run (search, details, a show's seasons, the cast), then fills the panel. */
+    private void learn(Quick q) {
+        String type = q.show ? "tv" : "movie", id = type + "|" + q.c.title;
+        Known cached = KNOWN.get(id);
+        if (cached != null) {
+            fill(q, cached);
             return;
         }
         io.execute(() -> {
-            Object[] found = null;
+            Known k = null;
             try {
                 JSONObject page = Discovery.tmdb("search/" + type + "?include_adult=false&language=en-US&page=1&query="
-                        + Uri.encode(c.title));
+                        + Uri.encode(q.c.title));
                 JSONArray results = page.optJSONArray("results");
                 if (results != null && results.length() > 0) {
-                    int tmdb = results.getJSONObject(0).optInt("id");
-                    TitleFacts f = show ? TitleFacts.parse(Discovery.tmdb("tv/" + tmdb + "?language=en-US")) : null;
-                    found = new Object[] {type + "/" + tmdb, f};
+                    String key = type + "/" + results.getJSONObject(0).optInt("id");
+                    java.util.Set<String> installed = new java.util.HashSet<>();
+                    for (AppsRepo.App a : AppsRepo.load(this)) installed.add(a.pkg);
+                    k = new Known();
+                    k.pick = Discovery.details(key, installed);
+                    if (q.show) k.facts = TitleFacts.parse(Discovery.tmdb(key + "?language=en-US"));
+                    JSONArray cast = Discovery.tmdb(key + (q.show ? "/aggregate_credits" : "/credits") + "?language=en-US")
+                            .optJSONArray("cast");
+                    List<String> names = new ArrayList<>();
+                    for (int i = 0; cast != null && i < cast.length() && names.size() < 3; i++) {
+                        String n = cast.getJSONObject(i).optString("name", "");
+                        if (!n.isEmpty()) names.add(n);
+                    }
+                    k.cast = TextUtils.join(", ", names);
                 }
             } catch (Exception ex) {
-                Log.i(TAG, "No TMDB facts for " + c.title + ": " + ex.getClass().getSimpleName());
+                Log.i(TAG, "No TMDB facts for " + q.c.title + ": " + ex.getClass().getSimpleName());
             }
-            if (found != null) FACTS.put(id, found);
-            main.post(apply);
+            if (k != null) KNOWN.put(id, k);
+            Known found = k;
+            main.post(() -> fill(q, found));
         });
     }
 
-    /** "3 of 8 watched", or "1 watched" when the season's length isn't known. */
-    private static String seasonDetail(int[] states) {
-        int done = 0, part = 0;
-        for (int s : states) {
-            if (s == TitleFacts.DONE) done++;
-            else if (s == TitleFacts.PART) part++;
+    /** Puts what TMDB said into the open panel: poster, facts, where it's on, buttons, what's next, story, cast, seasons. */
+    private void fill(Quick q, Known k) {
+        if (quick != q || sheet == null || isDestroyed()) return;
+        q.asked = true;
+        q.known = k;
+        Discovery.Pick p = k == null ? null : k.pick;
+        if (p != null) {
+            if (!p.poster.isEmpty()) ImageLoader.shared(this).into(q.poster, p.poster, dp(POSTER_W), null);
+            List<String> bits = new ArrayList<>();
+            if (p.since.length() >= 4) bits.add(p.since.substring(0, 4));
+            if (k.facts != null && !k.facts.seasons.isEmpty())
+                bits.add(k.facts.seasons.size() + (k.facts.seasons.size() == 1 ? " season" : " seasons"));
+            if (!p.genres.isEmpty()) bits.add(p.genres.split("·")[0].trim());
+            if (!bits.isEmpty()) q.meta.setText(TextUtils.join(" · ", bits));
+            // Where we watch it comes first (TMDB may list another of our apps first), then where else it's on.
+            JSONObject last = q.c.entries.isEmpty() ? null : q.c.entries.get(0);
+            Service ours = last == null ? null : Service.ofPackage(last.optString("pkg", ""));
+            Service shown = ours != null ? ours : p.service;
+            if (shown != null) {
+                q.mark.setImageResource(shown.icon);
+                q.mark.setVisibility(View.VISIBLE);
+                boolean also = p.service != null && p.service != shown;
+                q.where.setText("On " + shown.label + (also ? " · also on " + p.service.label : ""));
+            } else if (p.rent) {
+                q.where.setText("Rent or buy");
+            }
+            if (!p.trailer.isEmpty() && q.trailer != null) q.trailer.setVisibility(View.VISIBLE);
+            if (!p.description.isEmpty()) {
+                q.story.setText(p.description);
+                q.story.setVisibility(View.VISIBLE);
+            }
         }
-        String line = done == states.length && done > 0 ? "All " + done + " watched" : done + " of " + states.length + " watched";
-        return part > 0 ? line + " · " + part + " partway" : line;
+        if (k != null && !k.cast.isEmpty()) {
+            q.cast.setText("With " + k.cast);
+            q.cast.setVisibility(View.VISIBLE);
+        }
+        if (!q.show) return;
+        JSONObject latest = q.c.entries.isEmpty() ? null : q.c.entries.get(0);
+        TitleFacts f = k == null ? null : k.facts;
+        TitleFacts.Next next = TitleFacts.next(f, q.watched, latest == null ? "" : latest.optString("app", ""),
+                System.currentTimeMillis());
+        q.primaryLabel.setText(primaryWords(q, next));
+        // The button already says "Resume S1 E3"; the line adds only news (a season out, one coming, the end).
+        if (next != null && !(next.out && !next.detail.startsWith("Season"))) {
+            q.next.setText(next.out ? next.detail.replace(" · ", " on ") : next.line);
+            q.next.setVisibility(View.VISIBLE);
+        }
+        for (int season : TitleFacts.seasonsToShow(q.watched, next)) addSeason(q, season, -1);
+        for (Map.Entry<Integer, SheetRow> e : q.seasons.entrySet())
+            e.getValue().dots.setStates(TitleFacts.states(f, q.watched, e.getKey()));
     }
 
-    /** A season: its name and our rating, its episodes as dots, how far we got. OK rates the season. */
-    private SheetRow seasonRow(WatchShelf.Card c, int season, int[] states, Learned learned, LinearLayout items) {
-        SheetRow r = sheetRow("Season " + season, seasonDetail(states), items);
+    /** A season's line: its name, its episodes as dots, and its thumb when rated. OK rates the season. */
+    private void addSeason(Quick q, int season, int unused) {
+        if (q.seasons.containsKey(season)) return;
+        SheetRow r = new SheetRow();
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(9), dp(10), dp(9));
+        row.setFocusable(true);
+        row.setFocusableInTouchMode(true);
+        GradientDrawable bg = Tv.rowSurface(this, false, 0x00000000);
+        row.setBackground(bg);
+        TextView name = Tv.text(this, Tv.Type.ROW);
+        name.setText("Season " + season);
+        name.setSingleLine(true);
+        row.addView(name, new LinearLayout.LayoutParams(dp(84), -2));
         r.dots = new EpisodeDots(this);
-        r.dots.setStates(states);
-        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
-        dp.topMargin = dp(7);
-        r.view.addView(r.dots, 1, dp);
-        showMark(r, Taste.of(this, c.title, season));
-        r.view.setOnClickListener(v -> {
-            List<TvMenu.Item> choices = new ArrayList<>();
-            choices.add(Taste.rate(this, c.title, season, learned.key, null, "watch_history", said -> {
-                toast.flash(said);
-                showMark(r, Taste.of(this, c.title, season));
-            }));
-            menu.show(r.view, c.title + " · Season " + season, choices, null);
-        });
-        return r;
+        r.dots.setStates(TitleFacts.states(q.known == null ? null : q.known.facts, q.watched, season));
+        row.addView(r.dots, new LinearLayout.LayoutParams(0, -2, 1f));
+        r.view = row;
+        r.name = name;
+        r.badge = new ImageView(this);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(15), dp(15));
+        bp.leftMargin = dp(8);
+        row.addView(r.badge, bp);
+        showMark(r, Taste.of(this, q.c.title, season));
+        Tv.FocusPaint paint = f -> {
+            bg.setColor(Tv.blend(0x00FFFFFF, Tv.FOCUS_FILL, f));
+            name.setTextColor(Tv.blend(Tv.Type.ROW.color, Tv.FOCUS_INK, f));
+            int ink = Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f);
+            r.dots.setInk(ink);
+            r.badge.setColorFilter(ink);
+        };
+        paint.apply(0f);
+        row.setOnFocusChangeListener((v, has) -> Tv.focus(row, has, paint));
+        rowKeys(row, q.items, q);
+        row.setOnClickListener(v -> rateMenu(q, r, season));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(2);
+        // In season order, before the viewings row (the last).
+        int at = 0;
+        for (int s : q.seasons.keySet()) if (s < season) at = q.items.indexOfChild(q.seasons.get(s).view) + 1;
+        q.seasons.put(season, r);
+        q.items.addView(row, Math.min(at, Math.max(0, q.items.getChildCount() - (q.items.getChildCount() > 0 ? 1 : 0))), lp);
     }
 
-    /** A film's rating row. */
-    private SheetRow filmRow(WatchShelf.Card c, Learned learned, LinearLayout items) {
-        int mark = Taste.of(this, c.title);
-        SheetRow r = sheetRow("Your rating", ratingWords(mark), items);
-        showMark(r, mark);
-        r.view.setOnClickListener(v -> {
-            List<TvMenu.Item> choices = new ArrayList<>();
-            choices.add(Taste.rate(this, c.title, -1, learned.key, null, "watch_history", said -> {
-                toast.flash(said);
-                int now = Taste.of(this, c.title);
-                showMark(r, now);
-                r.detail.setText(ratingWords(now));
-            }));
-            menu.show(r.view, c.title, choices, null);
-        });
-        return r;
+    /** The thumbs for a season (or a film, season -1), in the menu beside its row. */
+    private void rateMenu(Quick q, SheetRow r, int season) {
+        List<TvMenu.Item> choices = new ArrayList<>();
+        String key = q.known == null || q.known.pick == null ? null : q.known.pick.key;
+        choices.add(Taste.rate(this, q.c.title, season, key, null, "watch_history", said -> {
+            toast.flash(said);
+            int now = Taste.of(this, q.c.title, season);
+            showMark(r, now);
+            if (season < 0 && r.detail != null) r.detail.setText(ratingWords(now));
+        }));
+        menu.show(r.view, season < 0 ? q.c.title : q.c.title + " · Season " + season, choices, null);
+    }
+
+    /** The viewings, one level down; Back or Left returns to the quick look. */
+    private void showViewings(Quick q, View anchor) {
+        q.front.setVisibility(View.GONE);
+        q.back.setVisibility(View.VISIBLE);
+        View first = firstFocusable(q.viewingsList);
+        if (first != null) first.requestFocus();
+    }
+
+    /** Back from the viewings to the quick look, on its last row. */
+    private boolean backToQuick() {
+        if (quick == null || quick.back == null || quick.back.getVisibility() != View.VISIBLE) return false;
+        quick.back.setVisibility(View.GONE);
+        quick.front.setVisibility(View.VISIBLE);
+        View last = lastFocusable(quick.items);
+        if (last != null) last.requestFocus();
+        return true;
     }
 
     private static String ratingWords(int mark) {
         return mark == Taste.LIKE ? "Liked it" : mark == Taste.DISLIKE ? "Didn't like it" : "Not rated yet";
     }
 
-    /** More Like This: Pick Tonight, playing trailers of titles like this one. */
-    private SheetRow moreLikeRow(WatchShelf.Card c, Learned learned, LinearLayout items) {
-        SheetRow r = sheetRow("More Like This", "Similar trailers in Pick Tonight", items);
-        r.view.setOnClickListener(v -> {
-            if (learned.key != null) startActivity(PickerActivity.like(this, learned.key));
-            else toast.flash(learned.done ? "Couldn't find " + c.title + " to match" : "Still looking it up…");
-        });
-        return r;
-    }
-
-    /** The small filled thumb beside a row's name when it's rated; nothing when it isn't. */
+    /** The small filled thumb beside a row when it's rated; nothing when it isn't. */
     private void showMark(SheetRow r, int mark) {
         if (r.badge == null) {
             r.badge = new ImageView(this);
@@ -829,15 +1121,25 @@ public final class HistoryActivity extends Activity {
             bp.leftMargin = dp(8);
             line.addView(r.badge, bp);
         }
-        r.badge.setVisibility(mark == Taste.NONE ? View.GONE : View.VISIBLE);
+        r.badge.setVisibility(mark == Taste.NONE ? View.INVISIBLE : View.VISIBLE);
         r.badge.setImageResource(mark == Taste.DISLIKE ? R.drawable.ic_thumb_down_filled : R.drawable.ic_thumb_up_filled);
     }
 
-    private TextView sectionLabel(String text) {
-        TextView t = Tv.text(this, Tv.Type.LABEL);
-        t.setText(text);
-        t.setPadding(dp(10), dp(16), dp(10), dp(4));
-        return t;
+    /** Up from the first row goes back to the buttons; Left closes (or, in the viewings, goes back). */
+    private void rowKeys(View row, LinearLayout items, Quick q) {
+        row.setOnKeyListener((v, k, ev) -> {
+            boolean down = ev.getAction() == KeyEvent.ACTION_DOWN;
+            if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (down && !backToQuick()) closeSheet();
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
+            if (k == KeyEvent.KEYCODE_DPAD_UP && v == firstFocusable(items)) {
+                if (down && q != null && items == q.items && q.buttons.getChildCount() > 0) q.buttons.getChildAt(0).requestFocus();
+                return true;
+            }
+            return k == KeyEvent.KEYCODE_DPAD_DOWN && v == lastFocusable(items);
+        });
     }
 
     /** A focusable row in the panel: a name (with room for a mark beside it) over a detail line. */
@@ -872,21 +1174,11 @@ public final class HistoryActivity extends Activity {
             bg.setColor(Tv.blend(0x00FFFFFF, Tv.FOCUS_FILL, f));
             name.setTextColor(Tv.blend(Tv.Type.ROW.color, Tv.FOCUS_INK, f));
             detail.setTextColor(Tv.blend(Tv.Type.DETAIL.color, Tv.FOCUS_INK, f));
-            int ink = Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f);
-            if (r.dots != null) r.dots.setInk(ink);
-            if (r.badge != null) r.badge.setColorFilter(ink);
+            if (r.badge != null) r.badge.setColorFilter(Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f));
         };
         paint.apply(0f);
         row.setOnFocusChangeListener((v, has) -> Tv.focus(row, has, paint));
-        row.setOnKeyListener((v, k, ev) -> {
-            if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
-                if (ev.getAction() == KeyEvent.ACTION_DOWN) closeSheet();
-                return true;
-            }
-            if (k == KeyEvent.KEYCODE_DPAD_RIGHT) return true;
-            if (k == KeyEvent.KEYCODE_DPAD_UP && v == firstFocusable(items)) return true;
-            return k == KeyEvent.KEYCODE_DPAD_DOWN && v == lastFocusable(items);
-        });
+        rowKeys(row, items, quick);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(2);
         row.setLayoutParams(lp);
@@ -906,6 +1198,7 @@ public final class HistoryActivity extends Activity {
 
     private void closeSheet() {
         if (sheet == null) return;
+        quick = null;
         if (pendingReload) {
             pendingReload = false;
             load();
