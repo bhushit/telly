@@ -24,7 +24,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Small poster loader: memory cache, capped disk cache, downsampled decode. Posters are other apps' URLs. */
 final class ImageLoader {
     private static final String TAG = "CouchImages";
-    private static final long DISK_BUDGET = 64L * 1024 * 1024;
+    /** Room for Home's backdrops and Watch History's posters, so they aren't evicted and fetched again. */
+    private static final long DISK_BUDGET = 256L * 1024 * 1024;
     private static final int MAX_BYTES = 8 * 1024 * 1024;
 
     private final Context app;

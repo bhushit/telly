@@ -1088,7 +1088,8 @@ final class CinemaHome extends FrameLayout {
             ImageView cover = new ImageView(getContext());
             cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
             face.addView(cover, new LayoutParams(MATCH, MATCH));
-            ImageLoader.shared(getContext()).into(cover, uri, dp(w), null);
+            // A card is a few hundred pixels wide: TMDB's 780-wide backdrop, not the original (several MB at 4K).
+            ImageLoader.shared(getContext()).into(cover, uri.replace("/t/p/original/", "/t/p/w780/"), dp(w), null);
         } else {
             // No art: the title is the card.
             TextView fallback = Tv.text(getContext(), Tv.Type.CARD_TITLE);

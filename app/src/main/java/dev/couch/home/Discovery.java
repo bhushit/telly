@@ -519,6 +519,23 @@ final class Discovery {
     }
 
     /** Everything the hero needs for any title, for a Search result the viewer chose. */
+    /**
+     * The same, plus the cast, in one request (TMDB's append_to_response), for Watch History's panel. Returns the
+     * Pick and the raw details (a show's seasons and episodes to air are in it, and the cast under
+     * "aggregate_credits" or "credits").
+     */
+    static Object[] detailsWithCast(String key, Set<String> installed) throws Exception {
+        boolean show = key.startsWith("tv/");
+        JSONObject item =
+                api(key
+                        + "?append_to_response=watch%2Fproviders,images,videos,"
+                        + (show ? "content_ratings,aggregate_credits" : "release_dates,credits")
+                        + "&include_image_language=null,en&language=en-US");
+        Where w = where(item.optJSONObject("watch/providers"), installed);
+        Service s = w == null ? null : w.service;
+        return new Object[] {build(key, item, s, w != null && w.rent(), false), item};
+    }
+
     static Pick details(String key, Set<String> installed) throws Exception {
         JSONObject item =
                 api(key

@@ -109,8 +109,8 @@ final class TitleLookup {
     }
 
     /**
-     * Looks the title up for the panel. {@code then} runs on the main thread, twice when TMDB answers: with the
-     * details and season facts, then again once the cast is in; once with null when TMDB has nothing.
+     * Looks the title up for the panel: a search (shared with the posters), then one request for details, seasons and
+     * cast. {@code then} runs once on the main thread, with null when TMDB has nothing.
      */
     static void details(Context ctx, boolean show, String title, java.util.function.Consumer<Details> then) {
         Details known = cached(show, title);
@@ -126,18 +126,16 @@ final class TitleLookup {
                 return;
             }
             Details d = new Details(m);
+            // One request: details, a show's seasons, and the cast.
             try {
                 Set<String> installed = new HashSet<>();
                 for (AppsRepo.App a : AppsRepo.load(app)) installed.add(a.pkg);
-                d.pick = Discovery.details(m.key, installed);
-                if (m.show) d.facts = TitleFacts.parse(Discovery.tmdb(m.key + "?language=en-US"));
-            } catch (Exception e) {
-                Log.i(TAG, "No TMDB details for " + title + ": " + e.getClass().getSimpleName());
-            }
-            MAIN.post(() -> then.accept(d));
-            try {
-                JSONArray cast = Discovery.tmdb(m.key + (m.show ? "/aggregate_credits" : "/credits") + "?language=en-US")
-                        .optJSONArray("cast");
+                Object[] got = Discovery.detailsWithCast(m.key, installed);
+                d.pick = (Discovery.Pick) got[0];
+                JSONObject item = (JSONObject) got[1];
+                if (m.show) d.facts = TitleFacts.parse(item);
+                JSONObject credits = item.optJSONObject(m.show ? "aggregate_credits" : "credits");
+                JSONArray cast = credits == null ? null : credits.optJSONArray("cast");
                 for (int i = 0; cast != null && i < cast.length() && d.people.size() < CAST; i++) {
                     JSONObject who = cast.getJSONObject(i);
                     String n = who.optString("name", "");
@@ -146,7 +144,7 @@ final class TitleLookup {
                             who.isNull("profile_path") ? "" : PROFILE + who.optString("profile_path")});
                 }
             } catch (Exception e) {
-                Log.i(TAG, "No TMDB cast for " + title + ": " + e.getClass().getSimpleName());
+                Log.i(TAG, "No TMDB details for " + title + ": " + e.getClass().getSimpleName());
             }
             d.castDone = true;
             if (d.pick != null) DETAILS.put(id(show, title), d);
