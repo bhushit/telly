@@ -59,4 +59,29 @@ public class DiscoveryPickTest {
         assertFalse(LogoInk.isDark(new int[] {0xFFFFFFFF, 0xFFE0C060, 0x00000000}));
         assertFalse(LogoInk.isDark(new int[] {0x00000000}));
     }
+
+    @Test public void theatreAndComingLabelsFormatDates() {
+        Discovery.Pick theatre = new Discovery.Pick("movie/10", "Film", "Action", "", "", "", "",
+                null, "", "PG-13", "2026-11-20", "", "", false);
+        assertEquals("In theatres · Nov 20", theatre.theatreLabel(MON));
+
+        Discovery.Pick upcomingSameYear = new Discovery.Pick("movie/11", "Next", "Drama", "", "", "", "",
+                null, "", "PG-13", "2026-12-25", "", "", false);
+        assertEquals("Coming Dec 25", upcomingSameYear.comingLabel(MON));
+
+        Discovery.Pick upcomingNextYear = new Discovery.Pick("movie/12", "Future", "Sci-Fi", "", "", "", "",
+                null, "", "PG-13", "2027-01-15", "", "", false);
+        assertEquals("Coming Jan 15, 2027", upcomingNextYear.comingLabel(MON));
+
+        assertEquals("New Season Wednesday", show("2024-01-01", "2026-12-02", "", true).comingLabel(MON));
+        assertEquals("New Season · Jan 20, 2027", show("2024-01-01", "2027-01-20", "", true).comingLabel(MON));
+    }
+
+    @Test public void genreWeightsRankPreferredGenresHigher() {
+        java.util.Map<String, Integer> weights = new java.util.HashMap<>();
+        Discovery.addGenreWeights(weights, "Sci-Fi · Thriller", 3);
+        Discovery.addGenreWeights(weights, "Thriller · Drama", 2);
+        assertTrue(Discovery.genreScore("Sci-Fi · Thriller", weights) > Discovery.genreScore("Comedy", weights));
+        assertEquals(8, Discovery.genreScore("Sci-Fi · Thriller", weights));
+    }
 }

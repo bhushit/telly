@@ -184,6 +184,35 @@ final class Discovery {
             return first != null && within(first, today, 45) ? "New Release" : "";
         }
 
+        /** Card caption for a theatrical release: "In theatres · Dec 19" or "In theatres". */
+        String theatreLabel(java.time.LocalDate today) {
+            if (service != null) return "In theatres · " + service.label;
+            java.time.LocalDate d = date(since);
+            if (d == null) return "In theatres";
+            return "In theatres · " + shortDate(d, today);
+        }
+
+        /** Card caption for an upcoming release or returning show: "New Season · Jan 15" or "Coming Jan 23". */
+        String comingLabel(java.time.LocalDate today) {
+            if (isShow()) {
+                java.time.LocalDate next = date(nextAir);
+                if (next != null && !next.isBefore(today)) {
+                    String b = badge(today);
+                    if (!b.isEmpty()) return b;
+                    return (premiere ? "New Season · " : "New Episode · ") + shortDate(next, today);
+                }
+                return "Returning soon";
+            }
+            java.time.LocalDate d = date(since);
+            if (d != null && !d.isBefore(today)) return "Coming " + shortDate(d, today);
+            return "Coming soon";
+        }
+
+        private static String shortDate(java.time.LocalDate d, java.time.LocalDate today) {
+            String pattern = d.getYear() == today.getYear() ? "MMM d" : "MMM d, yyyy";
+            return d.format(java.time.format.DateTimeFormatter.ofPattern(pattern, java.util.Locale.US));
+        }
+
         private static boolean within(java.time.LocalDate d, java.time.LocalDate today, int days) {
             return !d.isAfter(today) && !d.isBefore(today.minusDays(days));
         }
@@ -406,6 +435,187 @@ final class Discovery {
                 .putInt("pool_schema", POOL_SCHEMA).apply();
         Log.i("CouchDiscovery", "Refreshed pool: " + out.size() + " titles");
         return out;
+    }
+
+    // ---------------------------------------------------------------- In Theatres & Coming Soon
+
+    private static final int THEATRES_SCHEMA = 1;
+    private static final int COMING_SCHEMA = 1;
+
+    /** Movies currently playing in US theatres. */
+    static List<Pick> inTheatres(Context ctx) {
+        return stored(ctx, "theatres");
+    }
+
+    static boolean theatresDue(Context ctx) {
+        long age = System.currentTimeMillis() - prefs(ctx).getLong("theatres_updated", 0);
+        return !BuildConfig.TMDB_TOKEN.isEmpty()
+                && (age < 0 || age >= DAY || prefs(ctx).getInt("theatres_schema", 0) < THEATRES_SCHEMA);
+    }
+
+    /** Rebuilds the US theatrical list from TMDB now_playing, at most daily. */
+    static synchronized List<Pick> refreshInTheatres(Context ctx) throws Exception {
+        if (!theatresDue(ctx)) return inTheatres(ctx);
+        Set<String> installed = new HashSet<>();
+        for (AppsRepo.App a : AppsRepo.load(ctx)) installed.add(a.pkg);
+        JSONArray rows = api("movie/now_playing?region=US&language=en-US&page=1").getJSONArray("results");
+        List<Pick> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < rows.length() && out.size() < 16; i++) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+            JSONObject row = rows.getJSONObject(i);
+            if (row.optBoolean("adult") || row.isNull("backdrop_path")) continue;
+            String key = "movie/" + row.getInt("id");
+            if (!seen.add(key)) continue;
+            try {
+                JSONObject item = api(key + "?append_to_response=watch%2Fproviders,images,videos,release_dates"
+                        + "&include_image_language=null,en&language=en-US" + VIDEO_LANGUAGES);
+                Where w = where(item.optJSONObject("watch/providers"), installed);
+                Service s = w == null ? null : w.service;
+                Pick built = build(key, item, s, w != null && w.rent(), true);
+                if (built != null) out.add(built);
+            } catch (JSONException | IOException skipped) {
+                // One title failing doesn't spoil the rest.
+            }
+        }
+        if (out.isEmpty()) throw new IOException("Empty theatres list");
+        prefs(ctx).edit().putString("theatres", encode(out)).putLong("theatres_updated", System.currentTimeMillis())
+                .putInt("theatres_schema", THEATRES_SCHEMA).apply();
+        Log.i("CouchDiscovery", "Refreshed In Theatres: " + out.size() + " titles");
+        return out;
+    }
+
+    /** Returning shows the household follows, plus upcoming movies ranked by taste. */
+    static List<Pick> comingSoon(Context ctx) {
+        return stored(ctx, "coming_soon");
+    }
+
+    static boolean comingDue(Context ctx) {
+        long age = System.currentTimeMillis() - prefs(ctx).getLong("coming_updated", 0);
+        return !BuildConfig.TMDB_TOKEN.isEmpty()
+                && (age < 0 || age >= DAY || prefs(ctx).getInt("coming_schema", 0) < COMING_SCHEMA);
+    }
+
+    /**
+     * Rebuilds Coming Soon: first, returning shows from Watch Later, Watch History and Continue Watching that have an
+     * upcoming episode or season on TMDB; then upcoming US movies ranked toward the household's genres.
+     */
+    static synchronized List<Pick> refreshComingSoon(Context ctx) throws Exception {
+        if (!comingDue(ctx)) return comingSoon(ctx);
+        java.time.LocalDate today = java.time.LocalDate.now();
+        Set<String> installed = new HashSet<>();
+        for (AppsRepo.App a : AppsRepo.load(ctx)) installed.add(a.pkg);
+
+        // 1. Returning shows we already follow (saved Watch Later shows + Watch History + Continue Watching).
+        Set<String> tvKeys = new java.util.LinkedHashSet<>();
+        Map<String, Integer> genreWeights = new java.util.HashMap<>();
+        List<Pick> savedList = stored(ctx, "saved");
+        List<Pick> clipsList = Clips.cached(ctx);
+        for (Pick p : savedList) {
+            if (p.isShow()) tvKeys.add(p.key);
+            addGenreWeights(genreWeights, p.genres, 3);
+        }
+        for (Pick p : clipsList) {
+            if (p.isShow()) tvKeys.add(p.key);
+            addGenreWeights(genreWeights, p.genres, 2);
+        }
+        for (Pick p : cached(ctx)) addGenreWeights(genreWeights, p.genres, 1);
+
+        // Recent show names from Continue Watching and Watch History, resolved to TMDB tv/{id}.
+        Set<String> watchNames = new java.util.LinkedHashSet<>();
+        if (WatchNextRepo.hasPermission(ctx))
+            for (WatchItem w : WatchNextRepo.read(ctx))
+                if (w.title != null && !w.title.trim().isEmpty()) watchNames.add(w.title.trim());
+        List<JSONObject> hist = History.read(ctx);
+        for (int i = hist.size() - 1; i >= 0 && watchNames.size() < 12; i--) {
+            String t = hist.get(i).optString("title", "").trim();
+            if (!t.isEmpty()) watchNames.add(t);
+        }
+        int lookups = 0;
+        for (String name : watchNames) {
+            if (lookups >= 10 || tvKeys.size() >= 18) break;
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+            lookups++;
+            try {
+                JSONArray res = api("search/tv?query=" + Uri.encode(name) + "&language=en-US&page=1")
+                        .optJSONArray("results");
+                if (res != null && res.length() > 0)
+                    tvKeys.add("tv/" + res.getJSONObject(0).getInt("id"));
+            } catch (JSONException | IOException ignored) { }
+        }
+
+        List<Pick> returning = new ArrayList<>();
+        Set<String> used = new HashSet<>();
+        for (String key : tvKeys) {
+            if (returning.size() >= 10) break;
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+            try {
+                JSONObject item = api(key + "?append_to_response=watch%2Fproviders,images,videos,content_ratings"
+                        + "&include_image_language=null,en&language=en-US" + VIDEO_LANGUAGES);
+                JSONObject next = item.optJSONObject("next_episode_to_air");
+                java.time.LocalDate air = next == null ? null : Pick.date(next.optString("air_date"));
+                if (air == null || air.isBefore(today)) continue;
+                Where w = where(item.optJSONObject("watch/providers"), installed);
+                Service s = w == null ? null : w.service;
+                Pick built = build(key, item, s, w != null && w.rent(), true);
+                if (built != null && used.add(built.key)) returning.add(built);
+            } catch (JSONException | IOException skipped) { }
+        }
+        returning.sort((a, b) -> a.nextAir.compareTo(b.nextAir));
+
+        // 2. Upcoming US movies (strictly after today, skipping titles already in In Theatres), ranked by taste.
+        Set<String> theatreKeys = new HashSet<>();
+        for (Pick p : inTheatres(ctx)) theatreKeys.add(p.key);
+        List<Pick> upcoming = new ArrayList<>();
+        for (int page = 1; page <= 2 && upcoming.size() < 14; page++) {
+            JSONArray rows = api("movie/upcoming?region=US&language=en-US&page=" + page).getJSONArray("results");
+            for (int i = 0; i < rows.length() && upcoming.size() < 14; i++) {
+                if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+                JSONObject row = rows.getJSONObject(i);
+                if (row.optBoolean("adult") || row.isNull("backdrop_path")) continue;
+                java.time.LocalDate rel = Pick.date(row.optString("release_date"));
+                if (rel == null || !rel.isAfter(today)) continue;
+                String key = "movie/" + row.getInt("id");
+                if (theatreKeys.contains(key) || !used.add(key)) continue;
+                try {
+                    JSONObject item = api(key + "?append_to_response=watch%2Fproviders,images,videos,release_dates"
+                            + "&include_image_language=null,en&language=en-US" + VIDEO_LANGUAGES);
+                    Where w = where(item.optJSONObject("watch/providers"), installed);
+                    Service s = w == null ? null : w.service;
+                    Pick built = build(key, item, s, w != null && w.rent(), true);
+                    if (built != null) upcoming.add(built);
+                } catch (JSONException | IOException skipped) { }
+            }
+        }
+        upcoming.sort((a, b) -> {
+            int scoreDiff = Integer.compare(genreScore(b.genres, genreWeights), genreScore(a.genres, genreWeights));
+            return scoreDiff != 0 ? scoreDiff : a.since.compareTo(b.since);
+        });
+
+        List<Pick> out = new ArrayList<>(returning.size() + upcoming.size());
+        out.addAll(returning);
+        out.addAll(upcoming);
+        if (out.isEmpty()) throw new IOException("Empty coming soon list");
+        prefs(ctx).edit().putString("coming_soon", encode(out)).putLong("coming_updated", System.currentTimeMillis())
+                .putInt("coming_schema", COMING_SCHEMA).apply();
+        Log.i("CouchDiscovery", "Refreshed Coming Soon: " + returning.size() + " returning, "
+                + upcoming.size() + " upcoming");
+        return out;
+    }
+
+    static void addGenreWeights(Map<String, Integer> weights, String genres, int weight) {
+        if (genres == null || genres.isEmpty()) return;
+        for (String g : genres.split(" · ")) {
+            String t = g.trim();
+            if (!t.isEmpty()) weights.put(t, weights.getOrDefault(t, 0) + weight);
+        }
+    }
+
+    static int genreScore(String genres, Map<String, Integer> weights) {
+        if (genres == null || genres.isEmpty() || weights.isEmpty()) return 0;
+        int total = 0;
+        for (String g : genres.split(" · ")) total += weights.getOrDefault(g.trim(), 0);
+        return total;
     }
 
     /**

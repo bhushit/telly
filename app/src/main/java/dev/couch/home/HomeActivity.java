@@ -38,6 +38,7 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
             screen.tickClock();
             refreshDiscovery();
             refreshClips();
+            refreshTheatresAndComing();
         }
     };
 
@@ -110,7 +111,29 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
         return search;
     }
 
-    private boolean clipsLoading;
+    private boolean clipsLoading, releasesLoading;
+
+    /** Pulls In Theatres and Coming Soon from TMDB, at most daily. */
+    private void refreshTheatresAndComing() {
+        if (releasesLoading || (!Discovery.theatresDue(this) && !Discovery.comingDue(this))) return;
+        releasesLoading = true;
+        feedIO.execute(() -> {
+            try {
+                if (Discovery.theatresDue(this)) {
+                    List<Discovery.Pick> t = Discovery.refreshInTheatres(this);
+                    main.post(() -> { if (!isDestroyed()) screen.setTheatres(t); });
+                }
+                if (Discovery.comingDue(this)) {
+                    List<Discovery.Pick> c = Discovery.refreshComingSoon(this);
+                    main.post(() -> { if (!isDestroyed()) screen.setComingSoon(c); });
+                }
+            } catch (Exception e) {
+                Log.i("CouchDiscovery", "Keeping previous releases: " + e.getClass().getSimpleName());
+            } finally {
+                main.post(() -> releasesLoading = false);
+            }
+        });
+    }
 
     /** Pulls Watch Later titles from a Mac at home (tools/clips), at most every half hour. */
     private void refreshClips() {
@@ -133,6 +156,8 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
         screen = new HomeScreen(this, this);
         setContentView(screen.root);
         screen.setClips(Clips.cached(this));
+        screen.setTheatres(Discovery.inTheatres(this));
+        screen.setComingSoon(Discovery.comingSoon(this));
         debugShow(getIntent());
         searchPerson(getIntent());
     }

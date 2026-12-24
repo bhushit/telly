@@ -161,6 +161,14 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         cinema.setClips(picks);
     }
 
+    void setTheatres(List<Discovery.Pick> picks) {
+        cinema.setTheatres(picks);
+    }
+
+    void setComingSoon(List<Discovery.Pick> picks) {
+        cinema.setComingSoon(picks);
+    }
+
     void tickClock() {
         Calendar now = Calendar.getInstance();
         String pattern = DateFormat.is24HourFormat(ctx) ? "HH:mm" : "h:mm";
@@ -311,6 +319,14 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
     /** Pick Tonight opened on one Watch Later title: its trailer first, the rest of Watch Later after it. */
     void openPicker(Discovery.Pick p) {
         host.start(PickerActivity.startingWith(ctx, p.key));
+    }
+
+    void openTheatresPicker(Discovery.Pick p) {
+        host.start(PickerActivity.startingSource(ctx, "theatres", p.key));
+    }
+
+    void openComingSoonPicker(Discovery.Pick p) {
+        host.start(PickerActivity.startingSource(ctx, "coming", p.key));
     }
 
     void openCouch(String key) {

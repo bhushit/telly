@@ -50,10 +50,13 @@ public final class PickerActivity extends Activity {
     private static final float BACKDROP = .5f;
     /** Trailers keep the screen awake, but stop after this long without a key press, so the TV can still sleep. */
     private static final long IDLE_MS = 20L * 60 * 1000;
+    /** After this long with no key press while a trailer plays, it fills the whole screen; any key brings the UI back. */
+    private static final long FULLSCREEN_MS = 6_000;
 
-    /** Where titles come from, the first menu along the top. */
+    /** Where titles come from, inside the Filter menu. */
     private enum Source {
-        EVERYTHING("Everything"), LATER("Watch Later"), POPULAR("New & Popular");
+        EVERYTHING("Everything"), LATER("Watch Later"), POPULAR("New & Popular"),
+        THEATRES("In Theatres"), COMING("Coming Soon");
         final String label;
         Source(String label) { this.label = label; }
     }
@@ -89,7 +92,9 @@ public final class PickerActivity extends Activity {
     private final List<Discovery.Pick> played = new ArrayList<>();
     private final java.util.Set<String> picked = new java.util.LinkedHashSet<>();
     private TextView filterSummary;
-    private View shuffleButton, filterButton;
+    private View shuffleButton, filterButton, heading, upNextRow;
+    private int boxX, boxH;
+    private boolean fullScreen, consumeUp;
     private List<Discovery.Pick> saved;
     /** Titles from saved YouTube clips and Instagram Reels (tools/clips), by key. */
     private final Map<String, Discovery.Pick> clips = new LinkedHashMap<>();
@@ -119,13 +124,15 @@ public final class PickerActivity extends Activity {
     private Kind kind = Kind.BOTH;
     /** Popular titles on our services (Discovery.pool), behind New & Popular and Everything. */
     private List<Discovery.Pick> pool = new ArrayList<>();
+    private List<Discovery.Pick> theatres = java.util.Collections.emptyList(), coming = java.util.Collections.emptyList();
     private final ExecutorService poolIO = Executors.newSingleThreadExecutor();
     private int at;
     private int failures;
     private boolean resumed;
 
     /** {@code root} holds the page; {@code stage} holds the page with the menu and toasts above it. */
-    private FrameLayout root, stage, box;
+    private FrameLayout root, stage;
+    private RoundFrame box;
     private ImageView backdrop, backdropBelow, still, titleLogo, serviceMark, saveIcon;
     private TextView title, genres, overview, empty;
     private ReviewScoreLine scores;
@@ -141,6 +148,7 @@ public final class PickerActivity extends Activity {
         super.onCreate(state);
         startKey = getIntent().getStringExtra(EXTRA_START);
         likeKey = getIntent().getStringExtra(EXTRA_LIKE);
+        String srcExtra = getIntent().getStringExtra(EXTRA_SOURCE);
         String hero = getIntent().getStringExtra(EXTRA_HERO);
         if (hero != null) {
             try {
@@ -149,9 +157,15 @@ public final class PickerActivity extends Activity {
                 Log.w(TAG, "Couldn't read the featured title", e);
             }
             source = Source.POPULAR;
+        } else if ("theatres".equals(srcExtra)) {
+            source = Source.THEATRES;
+        } else if ("coming".equals(srcExtra)) {
+            source = Source.COMING;
         } else if (startKey != null) {
             source = Source.LATER;
         }
+        theatres = Discovery.inTheatres(this);
+        coming = Discovery.comingSoon(this);
         saved = new ArrayList<>(Discovery.stored(this, "saved"));
         unwanted = new java.util.HashSet<>(prefs().getStringSet("not_interested", java.util.Collections.emptySet()));
         seen = new java.util.HashSet<>(prefs().getStringSet("watched", java.util.Collections.emptySet()));
@@ -197,7 +211,7 @@ public final class PickerActivity extends Activity {
         return getSharedPreferences("picker", MODE_PRIVATE);
     }
 
-    private static final String EXTRA_START = "start", EXTRA_LIKE = "like", EXTRA_HERO = "hero";
+    private static final String EXTRA_START = "start", EXTRA_LIKE = "like", EXTRA_HERO = "hero", EXTRA_SOURCE = "source";
 
     /** Pick Tonight playing trailers of titles like this one (More Like This in Watch History). */
     static Intent like(android.content.Context ctx, String key) {
@@ -227,6 +241,13 @@ public final class PickerActivity extends Activity {
     /** Pick Tonight showing Watch Later, starting with this title's trailer. */
     static Intent startingWith(android.content.Context ctx, String key) {
         return new Intent(ctx, PickerActivity.class).putExtra(EXTRA_START, key);
+    }
+
+    /** Pick Tonight showing a specific source (such as "theatres" or "coming"), starting with {@code key}. */
+    static Intent startingSource(android.content.Context ctx, String sourceName, String key) {
+        return new Intent(ctx, PickerActivity.class)
+                .putExtra(EXTRA_SOURCE, sourceName)
+                .putExtra(EXTRA_START, key);
     }
 
     /** Pick Tonight showing New & Popular, with the selected hero title even if the edition refreshes. */
@@ -277,8 +298,8 @@ public final class PickerActivity extends Activity {
 
     private void build() {
         int screen = 960;
-        int boxH = BOX_W * 9 / 16;
-        int boxX = screen - Tv.INSET - BOX_W;
+        boxH = BOX_W * 9 / 16;
+        boxX = screen - Tv.INSET - BOX_W;
         root = new FrameLayout(this);
         root.setBackground(Tv.pageBackground());
         root.setClipChildren(false);
@@ -297,17 +318,18 @@ public final class PickerActivity extends Activity {
                 new int[] {0xB3090D14, 0x80090D14, 0xF2090D14}));
         root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
 
-        LinearLayout heading = new LinearLayout(this);
-        heading.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout headingRow = new LinearLayout(this);
+        headingRow.setGravity(Gravity.CENTER_VERTICAL);
         ImageView sparkle = new ImageView(this);
         sparkle.setImageResource(R.drawable.ic_pick);
         LinearLayout.LayoutParams sparkleAt = new LinearLayout.LayoutParams(dp(24), dp(24));
         sparkleAt.rightMargin = dp(10);
-        heading.addView(sparkle, sparkleAt);
+        headingRow.addView(sparkle, sparkleAt);
         TextView page = Tv.text(this, Tv.Type.PAGE);
         page.setText("Pick Tonight");
-        heading.addView(page);
-        root.addView(heading, at(Tv.INSET, Tv.PAGE_TOP, WRAP, WRAP));
+        headingRow.addView(page);
+        heading = headingRow;
+        root.addView(headingRow, at(Tv.INSET, Tv.PAGE_TOP, WRAP, WRAP));
 
         // The trailer. The still holds the place until the trailer is actually playing.
         box = new RoundFrame(this, dp(Tv.CORNER), 0xFF141B24, 0, 0);
@@ -421,24 +443,25 @@ public final class PickerActivity extends Activity {
 
         // Up Next.
         int headerY = BOX_TOP + boxH + 26;
-        LinearLayout upNextRow = new LinearLayout(this);
-        upNextRow.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout upNextHeader = new LinearLayout(this);
+        upNextHeader.setGravity(Gravity.CENTER_VERTICAL);
         TextView upNext = Tv.text(this, Tv.Type.HEADER);
         upNext.setText("Up Next");
-        upNextRow.addView(upNext);
+        upNextHeader.addView(upNext);
         shuffleButton = upNextIcon(R.drawable.ic_shuffle, "Shuffle Up Next", 12, this::shuffleUpNext, true);
         shuffleButton.setVisibility(View.GONE);
-        upNextRow.addView(shuffleButton);
+        upNextHeader.addView(shuffleButton);
         filterButton = upNextIcon(R.drawable.ic_filter, "Filter Up Next", 8, this::openFilters, false);
-        upNextRow.addView(filterButton);
+        upNextHeader.addView(filterButton);
         filterSummary = Tv.text(this, Tv.Type.LABEL);
         filterSummary.setSingleLine(true);
         filterSummary.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams summaryAt = new LinearLayout.LayoutParams(WRAP, WRAP);
         summaryAt.leftMargin = dp(10);
-        upNextRow.addView(filterSummary, summaryAt);
+        upNextHeader.addView(filterSummary, summaryAt);
         labelMenus();
-        root.addView(upNextRow, at(Tv.INSET, headerY - 6, WRAP, WRAP));
+        upNextRow = upNextHeader;
+        root.addView(upNextHeader, at(Tv.INSET, headerY - 6, WRAP, WRAP));
         cardScroll = new HorizontalScrollView(this) {
             @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect rect) {
                 Rect padded = new Rect(rect);
@@ -470,10 +493,12 @@ public final class PickerActivity extends Activity {
 
     /** Opens a menu with the page locked behind it, so the arrows stay in the menu (as on Home). */
     private void openMenu(View anchor, String title, List<TvMenu.Item> items, Runnable onClose, boolean below) {
+        main.removeCallbacks(goFullScreen);
         root.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         menu.show(anchor, title, items, () -> {
             root.setDescendantFocusability(android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
             if (onClose != null) onClose.run();
+            scheduleFullScreen();
         }, below);
     }
 
@@ -874,15 +899,21 @@ public final class PickerActivity extends Activity {
         Map<String, Discovery.Pick> laterMap = new LinkedHashMap<>();
         for (Discovery.Pick p : saved) laterMap.put(p.key, p);
         for (Discovery.Pick p : clips.values()) laterMap.putIfAbsent(p.key, p);
-        List<Discovery.Pick> later = source == Source.POPULAR ? new ArrayList<>() : new ArrayList<>(laterMap.values());
-        List<Discovery.Pick> trending = source == Source.LATER ? new ArrayList<>() : Discovery.cached(this);
-        List<Discovery.Pick> popular = source == Source.LATER ? new ArrayList<>() : new ArrayList<>(pool);
         Map<String, Discovery.Pick> all = new LinkedHashMap<>();
-        int longest = Math.max(trending.size(), Math.max(later.size(), popular.size()));
-        for (int i = 0; i < longest; i++) {
-            if (i < trending.size()) all.putIfAbsent(trending.get(i).key, trending.get(i));
-            if (i < later.size()) all.putIfAbsent(later.get(i).key, later.get(i));
-            if (i < popular.size()) all.putIfAbsent(popular.get(i).key, popular.get(i));
+        if (source == Source.THEATRES) {
+            for (Discovery.Pick p : theatres) all.putIfAbsent(p.key, p);
+        } else if (source == Source.COMING) {
+            for (Discovery.Pick p : coming) all.putIfAbsent(p.key, p);
+        } else {
+            List<Discovery.Pick> later = source == Source.POPULAR ? new ArrayList<>() : new ArrayList<>(laterMap.values());
+            List<Discovery.Pick> trending = source == Source.LATER ? new ArrayList<>() : Discovery.cached(this);
+            List<Discovery.Pick> popular = source == Source.LATER ? new ArrayList<>() : new ArrayList<>(pool);
+            int longest = Math.max(trending.size(), Math.max(later.size(), popular.size()));
+            for (int i = 0; i < longest; i++) {
+                if (i < trending.size()) all.putIfAbsent(trending.get(i).key, trending.get(i));
+                if (i < later.size()) all.putIfAbsent(later.get(i).key, later.get(i));
+                if (i < popular.size()) all.putIfAbsent(popular.get(i).key, popular.get(i));
+            }
         }
         queue.clear();
         for (Discovery.Pick p : all.values()) {
@@ -941,6 +972,7 @@ public final class PickerActivity extends Activity {
     /** Makes the title at {@code index} the one playing. */
     private void show(int index) {
         if (queue.isEmpty()) return;
+        exitFullScreen();
         at = ((index % queue.size()) + queue.size()) % queue.size();
         Discovery.Pick p = queue.get(at);
         int was = indexOf(played, p.key);
@@ -1090,6 +1122,12 @@ public final class PickerActivity extends Activity {
         } else if (clip != null && !clip.clip.isEmpty()) {
             icon = getDrawable(R.drawable.ic_youtube_mono);
             word = "Saved Clip";
+        } else if (source == Source.THEATRES || indexOf(theatres, p.key) >= 0) {
+            icon = getDrawable(R.drawable.ic_movie);
+            word = p.theatreLabel(java.time.LocalDate.now());
+        } else if (source == Source.COMING || indexOf(coming, p.key) >= 0) {
+            icon = getDrawable(R.drawable.ic_trending);
+            word = p.comingLabel(java.time.LocalDate.now());
         } else if (indexOf(saved, p.key) >= 0) {
             icon = getDrawable(R.drawable.ic_bookmark_saved);
             word = "Saved";
@@ -1338,6 +1376,46 @@ public final class PickerActivity extends Activity {
 
     // ---------------------------------------------------------------- keys and lifecycle
 
+    private final Runnable goFullScreen = this::enterFullScreen;
+
+    private void scheduleFullScreen() {
+        main.removeCallbacks(goFullScreen);
+        if (resumed && !fullScreen && playing != null && playing.shown && !menu.isShowing())
+            main.postDelayed(goFullScreen, FULLSCREEN_MS);
+    }
+
+    private void enterFullScreen() {
+        if (!resumed || fullScreen || playing == null || !playing.shown || menu.isShowing()) return;
+        fullScreen = true;
+        for (View v : new View[] {heading, copy, upNextRow, cardScroll, progress}) {
+            v.animate().cancel();
+            v.animate().alpha(0f).setDuration(Tv.STANDARD).setInterpolator(Tv.EXIT).start();
+        }
+        box.setRadius(0f);
+        box.setLayoutParams(new FrameLayout.LayoutParams(-1, -1));
+        box.bringToFront();
+    }
+
+    private void exitFullScreen() {
+        main.removeCallbacks(goFullScreen);
+        if (!fullScreen) {
+            scheduleFullScreen();
+            return;
+        }
+        fullScreen = false;
+        box.setRadius(dp(Tv.CORNER));
+        box.setLayoutParams(at(boxX, BOX_TOP, BOX_W, boxH));
+        for (View v : new View[] {heading, copy, upNextRow, cardScroll}) {
+            v.animate().cancel();
+            v.animate().alpha(1f).setDuration(Tv.STANDARD).setInterpolator(Tv.ENTER).start();
+        }
+        if (playing != null) {
+            progress.animate().cancel();
+            progress.animate().alpha(1f).setDuration(Tv.STANDARD).setInterpolator(Tv.ENTER).start();
+        }
+        scheduleFullScreen();
+    }
+
     private final Runnable idle = () -> {
         if (playing != null) {
             playing.live = false;
@@ -1377,6 +1455,15 @@ public final class PickerActivity extends Activity {
                 default:
                     break;
             }
+            if (fullScreen) {
+                exitFullScreen();
+                consumeUp = true;
+                return true;
+            }
+            scheduleFullScreen();
+        } else if (e.getAction() == KeyEvent.ACTION_UP && consumeUp) {
+            consumeUp = false;
+            return true;
         }
         return super.dispatchKeyEvent(e);
     }
@@ -1394,6 +1481,8 @@ public final class PickerActivity extends Activity {
             signal("trailer_stopped", playing.pick, "watched", Math.round(playing.watched * 100) / 100.0,
                     "seconds", (System.currentTimeMillis() - playing.shownAt) / 1000);
         main.removeCallbacks(idle);
+        main.removeCallbacks(goFullScreen);
+        if (fullScreen) exitFullScreen();
         getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (playing != null) {
             playing.live = false;
@@ -1493,6 +1582,7 @@ public final class PickerActivity extends Activity {
                                 .withEndAction(() -> { if (this == playing && shown) still.setAlpha(0f); }).start();
                         // Load the next trailer once this one is safely running, so they don't compete.
                         if (preload == null && queue.size() > 1) preload = slot(queue.get((at + 1) % queue.size()));
+                        scheduleFullScreen();
                     }
                     break;
                 case "progress":

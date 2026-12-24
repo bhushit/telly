@@ -12,17 +12,29 @@ import android.widget.FrameLayout;
  */
 final class RoundFrame extends FrameLayout {
     private final Path clip = new Path();
-    private final float radius;
+    private final GradientDrawable shape;
+    private float radius;
 
     RoundFrame(Context ctx, float radiusPx, int fill, int stroke, int strokePx) {
         super(ctx);
         radius = radiusPx;
-        GradientDrawable shape = new GradientDrawable();
+        shape = new GradientDrawable();
         shape.setColor(fill);
         shape.setCornerRadius(radiusPx);
         if (strokePx > 0) shape.setStroke(strokePx, stroke);
         setBackground(shape);
         setClipToOutline(true);
+    }
+
+    void setRadius(float radiusPx) {
+        if (radius == radiusPx) return;
+        radius = radiusPx;
+        shape.setCornerRadius(radiusPx);
+        clip.reset();
+        if (getWidth() > 0 && getHeight() > 0)
+            clip.addRoundRect(0, 0, getWidth(), getHeight(), radius, radius, Path.Direction.CW);
+        invalidateOutline();
+        invalidate();
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {

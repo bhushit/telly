@@ -26,9 +26,10 @@ final class CinemaHome extends FrameLayout {
     /** How much of the next row shows below the app row, as tvOS does. */
     private static final int PEEK_DP = Tv.PEEK;
     private int stamp;
-    /** Per row (1 Continue Watching, 2 Watch Later): its section, its cards, and the content stamp it shows. */
-    private final LinearLayout[] sections = new LinearLayout[3], rows = new LinearLayout[3];
-    private final int[] rowStamp = {-1, -1, -1};
+    private static final int ROW_COUNT = 4;
+    /** Per row (1 Continue Watching, 2 Watch Later, 3 In Theatres, 4 Coming Soon): section, cards, content stamp. */
+    private final LinearLayout[] sections = new LinearLayout[ROW_COUNT + 1], rows = new LinearLayout[ROW_COUNT + 1];
+    private final int[] rowStamp = {-1, -1, -1, -1, -1};
     /** The title the hero text shows, and which way the viewer last stepped (for the slide). */
     private String boundKey = "";
     private int lastStep = 1;
@@ -51,6 +52,7 @@ final class CinemaHome extends FrameLayout {
     private TextView watchLabel;
     /** Titles from saved YouTube clips (tools/clips), for Watch Later. */
     private List<Discovery.Pick> clips = new ArrayList<>();
+    private List<Discovery.Pick> theatres = java.util.Collections.emptyList(), comingSoon = java.util.Collections.emptyList();
     private final ImageView saveIcon;
     private final List<View> tiles = new ArrayList<>();
     private List<Discovery.Pick> edition, picks = new ArrayList<>(), saved;
@@ -275,6 +277,8 @@ final class CinemaHome extends FrameLayout {
         // The rows below the apps, one under another, as in the Apple TV app.
         buildRow(1, "Continue Watching");
         buildRow(2, "Watch Later");
+        buildRow(3, "In Theatres");
+        buildRow(4, "Coming Soon");
         details.setVisibility(GONE);
     }
 
@@ -322,7 +326,35 @@ final class CinemaHome extends FrameLayout {
     }
 
     private boolean hasRow(int mode) {
-        return mode == 1 ? !resume.isEmpty() : !watchLater().isEmpty();
+        switch (mode) {
+            case 1: return !resume.isEmpty();
+            case 2: return !watchLater().isEmpty();
+            case 3: return !theatres.isEmpty();
+            case 4: return !comingSoon.isEmpty();
+            default: return false;
+        }
+    }
+
+    private int nextRow(int after) {
+        for (int m = after + 1; m <= ROW_COUNT; m++) if (hasRow(m)) return m;
+        return 0;
+    }
+
+    private int prevRow(int before) {
+        for (int m = before - 1; m >= 1; m--) if (hasRow(m)) return m;
+        return 0;
+    }
+
+    void setTheatres(List<Discovery.Pick> list) {
+        theatres = list == null ? java.util.Collections.emptyList() : new ArrayList<>(list);
+        stamp++;
+        renderFeature();
+    }
+
+    void setComingSoon(List<Discovery.Pick> list) {
+        comingSoon = list == null ? java.util.Collections.emptyList() : new ArrayList<>(list);
+        stamp++;
+        renderFeature();
     }
 
     void setEdition(List<Discovery.Pick> next) {
@@ -588,11 +620,11 @@ final class CinemaHome extends FrameLayout {
     }
 
     private void renderFeature() {
-        if (sections[2] == null) return;
+        if (sections[ROW_COUNT] == null) return;
         Discovery.Pick movie = current();
         showDetails(browsing && movie != null);
         dots.setVisibility(movie != null && shelfMode == 0 ? VISIBLE : GONE);
-        for (int m = 1; m <= 2; m++) {
+        for (int m = 1; m <= ROW_COUNT; m++) {
             boolean has = hasRow(m);
             sections[m].setVisibility(has ? VISIBLE : GONE);
             if (has) fillCards(m);
@@ -957,8 +989,8 @@ final class CinemaHome extends FrameLayout {
     }
 
     private void openShelf() {
-        if (!resume.isEmpty()) showShelf(1, null);
-        else if (!watchLater().isEmpty()) showShelf(2, null);
+        int first = nextRow(0);
+        if (first > 0) showShelf(first, null);
         // Nothing below the apps yet: Down stays put.
     }
 
@@ -1016,7 +1048,7 @@ final class CinemaHome extends FrameLayout {
                     return true;
                 });
             }
-        else {
+        else if (mode == 2) {
             pickTonightCard(cards);
             for (Discovery.Pick item : watchLater()) {
                 View card = addCard(
@@ -1034,6 +1066,30 @@ final class CinemaHome extends FrameLayout {
                     owner.showPickMenu(v, item, true);
                     return true;
                 });
+            }
+        } else if (mode == 3) {
+            java.time.LocalDate today = java.time.LocalDate.now();
+            for (Discovery.Pick item : theatres) {
+                addCard(
+                        cards,
+                        item.title,
+                        item.theatreLabel(today),
+                        item.service == null ? null : item.service.pkg,
+                        item.art,
+                        0,
+                        () -> owner.openTheatresPicker(item));
+            }
+        } else if (mode == 4) {
+            java.time.LocalDate today = java.time.LocalDate.now();
+            for (Discovery.Pick item : comingSoon) {
+                addCard(
+                        cards,
+                        item.title,
+                        item.comingLabel(today),
+                        item.service == null ? null : item.service.pkg,
+                        item.art,
+                        0,
+                        () -> owner.openComingSoonPicker(item));
             }
         }
     }
@@ -1057,9 +1113,8 @@ final class CinemaHome extends FrameLayout {
     private void settle(boolean animate) {
         // At rest the cut sits under the first row's header and the top of its cards. In a row, under the next
         // row's header, so the row being browsed sits low on the screen with the next one peeking below it.
-        View peek = null;
-        if (shelfMode == 0) peek = hasRow(1) ? sections[1] : hasRow(2) ? sections[2] : null;
-        else if (shelfMode == 1 && hasRow(2)) peek = sections[2];
+        int peekMode = nextRow(shelfMode);
+        View peek = peekMode > 0 ? sections[peekMode] : null;
         float target = 0;
         if (peek != null && peek.getVisibility() == VISIBLE && peek.getHeight() > 0) {
             View scroll = ((LinearLayout) peek).getChildAt(1);
@@ -1168,9 +1223,13 @@ final class CinemaHome extends FrameLayout {
                         return false;
                     if (e.getAction() == KeyEvent.ACTION_DOWN) {
                         if (k == KeyEvent.KEYCODE_DPAD_UP) {
-                            if (shelfMode == 2 && !resume.isEmpty()) showShelf(1, v);
+                            int prev = prevRow(shelfMode);
+                            if (prev > 0) showShelf(prev, v);
                             else focusTile();
-                        } else if (shelfMode == 1 && !watchLater().isEmpty()) showShelf(2, v);
+                        } else {
+                            int next = nextRow(shelfMode);
+                            if (next > 0) showShelf(next, v);
+                        }
                     }
                     return true;
                 });
