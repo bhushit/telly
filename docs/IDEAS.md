@@ -170,6 +170,14 @@ Two people deciding what to watch, in under two minutes. The old screen (picks, 
 - **Actions:** save, not interested, open in its app, more like this. Saves and skips feed Personal picks.
 - **Needs:** a bigger pool than today's trending edition (about 18 titles); TMDB discover by type and genre, filtered to our services, can supply it. Preload the next trailer so there is no 3-second gap.
 
+### Telly Voice (remote mic button + Whistle / Needle 3 / Gemini)
+Raised 2026-12-24. Override the onn 4K Pro remote's Mic/Assistant button so pressing it from anywhere opens Telly's voice listener instead of Google Assistant.
+- **Hardware & OS verified (2026-12-24):** onn 4K Pro runs 32-bit Android 14 userland (`armeabi-v7a`, 2.8 GB RAM, 22 GB free). It uses Android's standard `android.app.role.ASSISTANT` + `voice_interaction_service` (currently `com.google.android.katniss`), so Telly can register a `VoiceInteractionService` and take over the Mic button via one-time `adb` setup without breaking Volume hold-to-repeat.
+- **Cactus Compute on-device benchmarked on the TV (2026-12-24, `releases/4.2.2/android-armv7`):**
+  - **Whistle (16.9 MB STT):** 346–608 ms cold (83–137 ms TTFT, ~39 tok/s), clean on TV commands and phonetic on Indian titles (supports `--audio-keywords`).
+  - **Needle 3 (35.3 MB tool-calling):** 1.4–2.4 s warm (`--serve` + `--tool-index` + fixed enums, 79 MB RAM; ~100 MB combined with Whistle). Great on 1-arg commands (`Open Netflix` 0.91–0.97), lower confidence (0.2–0.3) on multi-arg or implicit queries.
+- **Settings switch (to compare how each feels):** Settings → Voice → **Hybrid** (Whistle + Needle 3 on-device, falling back to Gemini Flash when confidence < 0.5), **On-device** (Whistle + Needle 3 only), or **Cloud** (Whistle + Gemini Flash / Gemini Audio). Show a quiet toast/badge of which engine answered + latency so it's easy to compare.
+
 ### Local theatre showtimes (for In Theatres)
 Raised 2026-12-24. For movies in **In Theatres**, show nearby theatres and showtimes right on the TV instead of handing off to Google TV search (`Where to Watch`).
 - **Direct on the TV (no Mac mini needed):** use a ZIP saved in Settings/profile (or the location already granted for Local Weather) and call a showtimes API directly from the TV (same build-time key pattern in `~/.config/telly/env` as TMDB and MDBList): e.g. SerpApi's Google Showtimes (100 free lookups/mo), MovieGlu (free dev tier), or Fandango's JSON endpoint. Cache per movie for the day so it only fetches when you actually open a theatrical movie.
