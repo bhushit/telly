@@ -87,15 +87,12 @@ public final class PickerActivity extends Activity {
     private final List<Discovery.Pick> queue = new ArrayList<>();
     /** Titles already played, oldest first, so Up Next can scroll back to them. */
     private final List<Discovery.Pick> played = new ArrayList<>();
-    private final List<View> menus = new ArrayList<>();
     private final java.util.Set<String> picked = new java.util.LinkedHashSet<>();
-    private TextView sourceLabel, kindLabel, genreLabel;
-    private View sourceMenu, kindMenu, genreMenu;
+    private TextView filterSummary;
+    private View shuffleButton, filterButton;
     private List<Discovery.Pick> saved;
     /** Titles from saved YouTube clips and Instagram Reels (tools/clips), by key. */
     private final Map<String, Discovery.Pick> clips = new LinkedHashMap<>();
-    /** A random order for this visit, so Watch Later doesn't always start with the same titles. */
-    private final Map<String, Double> shuffle = new java.util.HashMap<>();
     private final java.util.Random random = new java.util.Random();
     /** Runtime or seasons per title, fetched from TMDB as titles come up. */
     private final Map<String, String> lengths = new java.util.HashMap<>();
@@ -112,7 +109,6 @@ public final class PickerActivity extends Activity {
     /** Titles brought in by More Like This, and the title each came from. */
     private final Map<String, String> likeOf = new java.util.HashMap<>();
     private ImageView sourceIcon, kindIcon;
-    private boolean shuffled;
     private Source source = Source.EVERYTHING;
     /** A Watch Later title to play first (opened from its card on Home), until the first fill places it. */
     private String startKey;
@@ -157,7 +153,6 @@ public final class PickerActivity extends Activity {
             source = Source.LATER;
         }
         saved = new ArrayList<>(Discovery.stored(this, "saved"));
-        shuffled = prefs().getBoolean("shuffle", true);
         unwanted = new java.util.HashSet<>(prefs().getStringSet("not_interested", java.util.Collections.emptySet()));
         seen = new java.util.HashSet<>(prefs().getStringSet("watched", java.util.Collections.emptySet()));
         build();
@@ -314,24 +309,6 @@ public final class PickerActivity extends Activity {
         heading.addView(page);
         root.addView(heading, at(Tv.INSET, Tv.PAGE_TOP, WRAP, WRAP));
 
-        LinearLayout shelves = new LinearLayout(this);
-        shelves.setGravity(Gravity.CENTER_VERTICAL);
-        sourceMenu = menuPill(this::chooseSource);
-        sourceLabel = (TextView) ((LinearLayout) sourceMenu).getChildAt(0);
-        kindMenu = menuPill(this::chooseKind);
-        kindLabel = (TextView) ((LinearLayout) kindMenu).getChildAt(0);
-        genreMenu = menuPill(this::chooseGenres);
-        genreLabel = (TextView) ((LinearLayout) genreMenu).getChildAt(0);
-        shelves.addView(sourceMenu);
-        shelves.addView(kindMenu);
-        shelves.addView(genreMenu);
-        labelMenus();
-        shelves.addView(shuffleToggle());
-        FrameLayout.LayoutParams shelvesAt = new FrameLayout.LayoutParams(WRAP, dp(Tv.BUTTON), Gravity.END | Gravity.TOP);
-        shelvesAt.rightMargin = dp(Tv.INSET - 10);
-        shelvesAt.topMargin = dp(Tv.PAGE_TOP - 4);
-        root.addView(shelves, shelvesAt);
-
         // The trailer. The still holds the place until the trailer is actually playing.
         box = new RoundFrame(this, dp(Tv.CORNER), 0xFF141B24, 0, 0);
         root.addView(box, at(boxX, BOX_TOP, BOX_W, boxH));
@@ -445,11 +422,23 @@ public final class PickerActivity extends Activity {
         // Up Next.
         int headerY = BOX_TOP + boxH + 26;
         LinearLayout upNextRow = new LinearLayout(this);
-        upNextRow.setGravity(Gravity.BOTTOM);
+        upNextRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView upNext = Tv.text(this, Tv.Type.HEADER);
         upNext.setText("Up Next");
         upNextRow.addView(upNext);
-        root.addView(upNextRow, at(Tv.INSET, headerY, WRAP, WRAP));
+        shuffleButton = upNextIcon(R.drawable.ic_shuffle, "Shuffle Up Next", 12, this::shuffleUpNext, true);
+        shuffleButton.setVisibility(View.GONE);
+        upNextRow.addView(shuffleButton);
+        filterButton = upNextIcon(R.drawable.ic_filter, "Filter Up Next", 8, this::openFilters, false);
+        upNextRow.addView(filterButton);
+        filterSummary = Tv.text(this, Tv.Type.LABEL);
+        filterSummary.setSingleLine(true);
+        filterSummary.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams summaryAt = new LinearLayout.LayoutParams(WRAP, WRAP);
+        summaryAt.leftMargin = dp(10);
+        upNextRow.addView(filterSummary, summaryAt);
+        labelMenus();
+        root.addView(upNextRow, at(Tv.INSET, headerY - 6, WRAP, WRAP));
         cardScroll = new HorizontalScrollView(this) {
             @Override protected int computeScrollDeltaToGetChildRectOnScreen(Rect rect) {
                 Rect padded = new Rect(rect);
@@ -645,52 +634,37 @@ public final class PickerActivity extends Activity {
         });
     }
 
-    /** A menu along the top: its current choice and a chevron, on a soft wash; white when focused. */
-    private View menuPill(Runnable open) {
-        LinearLayout pill = new LinearLayout(this);
-        pill.setGravity(Gravity.CENTER_VERTICAL);
-        pill.setPadding(dp(16), 0, dp(12), 0);
-        pill.setFocusable(true);
-        TextView label = Tv.text(this, Tv.Type.BUTTON);
-        label.setSingleLine(true);
-        label.setEllipsize(TextUtils.TruncateAt.END);
-        label.setMaxWidth(dp(150));
-        pill.addView(label);
-        ImageView chevron = new ImageView(this);
-        chevron.setImageResource(R.drawable.ic_chevron_down);
-        LinearLayout.LayoutParams chevronAt = new LinearLayout.LayoutParams(dp(12), dp(12));
-        chevronAt.leftMargin = dp(6);
-        pill.addView(chevron, chevronAt);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(24));
-        pill.setBackground(bg);
-        Tv.FocusPaint paint = f -> {
-            bg.setColor(Tv.blend(Tv.CHOSEN, Tv.FOCUS_FILL, f));
-            int ink = Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f);
-            label.setTextColor(ink);
-            chevron.setImageTintList(android.content.res.ColorStateList.valueOf(ink));
-        };
-        paint.apply(0f);
-        pill.setOnFocusChangeListener((v, has) -> Tv.focus(pill, has, paint));
-        pill.setOnClickListener(v -> open.run());
-        pill.setOnKeyListener((v, k, e) -> {
-            if (k != KeyEvent.KEYCODE_DPAD_DOWN) return false;
-            if (e.getAction() == KeyEvent.ACTION_DOWN) watch.requestFocus();
-            return true;
-        });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(WRAP, dp(30));
-        lp.leftMargin = dp(8);
-        pill.setLayoutParams(lp);
-        menus.add(pill);
-        return pill;
+    /** Quiet active-filter summary beside the Up Next icons; hidden when everything is unfiltered. */
+    private void labelMenus() {
+        List<String> parts = new ArrayList<>();
+        if (source != Source.EVERYTHING) parts.add(source.label);
+        if (kind != Kind.BOTH) parts.add(kind.label);
+        if (!picked.isEmpty())
+            parts.add(picked.size() == 1 ? picked.iterator().next() : picked.size() + " Genres");
+        String text = String.join(" · ", parts);
+        filterSummary.setText(text);
+        filterSummary.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        filterButton.setContentDescription(text.isEmpty() ? "Filter Up Next" : "Filter Up Next: " + text);
     }
 
-    private void labelMenus() {
-        sourceLabel.setText(source.label);
-        kindLabel.setText(kind.label);
-        genreLabel.setText(picked.isEmpty() ? "Any Genre"
-                : picked.size() == 1 ? picked.iterator().next() : picked.size() + " Genres");
-        genreMenu.setContentDescription("Genres: " + (picked.isEmpty() ? "any" : String.join(", ", picked)));
+    /** Filter menu opened upward from the Filter icon beside Up Next. */
+    private void openFilters() {
+        String genreText = picked.isEmpty() ? "Any"
+                : picked.size() == 1 ? picked.iterator().next() : picked.size() + " Genres";
+        List<TvMenu.Item> items = new ArrayList<>();
+        items.add(new TvMenu.Item("From · " + source.label, this::chooseSource));
+        items.add(new TvMenu.Item("Show · " + kind.label, this::chooseKind));
+        items.add(new TvMenu.Item("Genres · " + genreText, this::chooseGenres));
+        if (source != Source.EVERYTHING || kind != Kind.BOTH || !picked.isEmpty()) {
+            items.add(new TvMenu.Item("Reset filters", () -> {
+                source = Source.EVERYTHING;
+                kind = Kind.BOTH;
+                picked.clear();
+                labelMenus();
+                refilter();
+            }));
+        }
+        openMenu(filterButton, "Filter Up Next", items, null, false);
     }
 
     private void chooseSource() {
@@ -702,7 +676,7 @@ public final class PickerActivity extends Activity {
                 labelMenus();
                 refilter();
             }));
-        openMenu(sourceMenu, "From", items, null, true);
+        openMenu(filterButton, "From", items, null, false);
     }
 
     private void chooseKind() {
@@ -714,7 +688,7 @@ public final class PickerActivity extends Activity {
                 labelMenus();
                 refilter();
             }));
-        openMenu(kindMenu, "Show", items, null, true);
+        openMenu(filterButton, "Show", items, null, false);
     }
 
     /** Genres, several at once. "Any Genre" clears them; the list refills when the menu closes. */
@@ -741,9 +715,9 @@ public final class PickerActivity extends Activity {
             each.add(me[0]);
             items.add(me[0]);
         }
-        openMenu(genreMenu, "Genres", items, () -> {
+        openMenu(filterButton, "Genres", items, () -> {
             if (!picked.equals(before)) refilter();
-        }, true);
+        }, false);
     }
 
     /**
@@ -780,44 +754,68 @@ public final class PickerActivity extends Activity {
         return false;
     }
 
-    /** A small round toggle after the shelves: Watch Later in a random order (on, the default) or as saved. */
-    private View shuffleToggle() {
+    /** A compact round icon button beside Up Next (Shuffle or Filter). */
+    private View upNextIcon(int icon, String description, int marginLeftDp, Runnable click, boolean isShuffle) {
         FrameLayout b = new FrameLayout(this);
         b.setFocusable(true);
         ImageView glyph = new ImageView(this);
-        glyph.setImageResource(R.drawable.ic_shuffle);
+        glyph.setImageResource(icon);
         b.addView(glyph, new FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER));
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
         b.setBackground(bg);
         Tv.FocusPaint paint = f -> {
-            bg.setColor(Tv.blend(shuffled ? Tv.CHOSEN : 0x00FFFFFF, Tv.FOCUS_FILL, f));
+            bg.setColor(Tv.blend(Tv.CHOSEN, Tv.FOCUS_FILL, f));
             glyph.setImageTintList(android.content.res.ColorStateList.valueOf(
-                    // Off reads as faded, focused or not.
-                    Tv.blend(shuffled ? 0xFFFFFFFF : Tv.Type.LABEL.color,
-                            shuffled ? Tv.FOCUS_INK : Tv.FOCUS_INK & 0x00FFFFFF | 0x59000000, f)));
+                    Tv.blend(0xFFFFFFFF, Tv.FOCUS_INK, f)));
         };
         paint.apply(0f);
-        b.setContentDescription(shuffled ? "Shuffle is on" : "Shuffle is off");
+        b.setContentDescription(description);
         b.setOnFocusChangeListener((v, has) -> Tv.focus(b, has, paint));
-        b.setOnClickListener(v -> {
-            shuffled = !shuffled;
-            // Turning it back on deals a fresh order.
-            if (shuffled) shuffle.clear();
-            prefs().edit().putBoolean("shuffle", shuffled).apply();
-            b.setContentDescription(shuffled ? "Shuffle is on" : "Shuffle is off");
-            paint.apply(b.hasFocus() ? 1f : 0f);
-            fill();
-        });
+        b.setOnClickListener(v -> click.run());
         b.setOnKeyListener((v, k, e) -> {
-            if (k != KeyEvent.KEYCODE_DPAD_DOWN) return false;
-            if (e.getAction() == KeyEvent.ACTION_DOWN) watch.requestFocus();
-            return true;
+            boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
+            if (k == KeyEvent.KEYCODE_DPAD_UP) {
+                if (down && copy.getVisibility() == View.VISIBLE) watch.requestFocus();
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                View target = firstUpNext();
+                if (down && target != null) target.requestFocus();
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (down && isShuffle) filterButton.requestFocus();
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (down && !isShuffle && shuffleButton.getVisibility() == View.VISIBLE) shuffleButton.requestFocus();
+                return true;
+            }
+            return false;
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(30), dp(30));
-        lp.leftMargin = dp(10);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(28), dp(28));
+        lp.leftMargin = dp(marginLeftDp);
         b.setLayoutParams(lp);
         return b;
+    }
+
+    /** Re-deals everything ahead in the queue without interrupting the trailer playing now. */
+    private void shuffleUpNext() {
+        if (queue.size() <= 2) return;
+        Discovery.Pick now = current();
+        List<Discovery.Pick> upcoming = new ArrayList<>(queue.size() - 1);
+        for (int n = 1; n < queue.size(); n++) upcoming.add(queue.get((at + n) % queue.size()));
+        java.util.Collections.shuffle(upcoming, random);
+        queue.clear();
+        queue.add(now);
+        queue.addAll(upcoming);
+        at = 0;
+        if (preload != null) { preload.destroy(); preload = null; }
+        if (playing == null || playing.shown) preload = slot(queue.get(1));
+        renderUpNext();
+        dealUpNext();
+        toast.flash("Up Next shuffled");
     }
 
     /** Glass at rest, white with dark ink when focused, as in the hero. */
@@ -850,14 +848,11 @@ public final class PickerActivity extends Activity {
         b.setOnKeyListener((v, k, e) -> {
             boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
             if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
-                View target = firstUpNext();
+                View target = shuffleButton.getVisibility() == View.VISIBLE ? shuffleButton : filterButton;
                 if (down && target != null) target.requestFocus();
                 return true;
             }
-            if (k == KeyEvent.KEYCODE_DPAD_UP) {
-                if (down) sourceMenu.requestFocus();
-                return true;
-            }
+            if (k == KeyEvent.KEYCODE_DPAD_UP) return true;
             return (k == KeyEvent.KEYCODE_DPAD_LEFT && v == watch) || (k == KeyEvent.KEYCODE_DPAD_RIGHT && v == more);
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(label != null ? WRAP : dp(Tv.BUTTON), dp(Tv.BUTTON));
@@ -870,9 +865,8 @@ public final class PickerActivity extends Activity {
     // ---------------------------------------------------------------- content
 
     /**
-     * Every title the menus allow, each once. Everything takes turns between this week's trending titles, Watch Later
-     * (saved titles, clips and Reels) and popular titles on our apps; with shuffle on, Watch Later and the popular ones
-     * come in a random order for this visit.
+     * Every title the menus allow, each once, in natural order: Everything takes turns between this week's trending
+     * titles, Watch Later (as saved) and popular titles on our apps (by rank).
      */
     private void fill() {
         clips.clear();
@@ -883,10 +877,6 @@ public final class PickerActivity extends Activity {
         List<Discovery.Pick> later = source == Source.POPULAR ? new ArrayList<>() : new ArrayList<>(laterMap.values());
         List<Discovery.Pick> trending = source == Source.LATER ? new ArrayList<>() : Discovery.cached(this);
         List<Discovery.Pick> popular = source == Source.LATER ? new ArrayList<>() : new ArrayList<>(pool);
-        if (shuffled) {
-            shuffleInPlace(later);
-            shuffleInPlace(popular);
-        }
         Map<String, Discovery.Pick> all = new LinkedHashMap<>();
         int longest = Math.max(trending.size(), Math.max(later.size(), popular.size()));
         for (int i = 0; i < longest; i++) {
@@ -914,6 +904,7 @@ public final class PickerActivity extends Activity {
         startKey = null;
         Log.i(TAG, source.label + " · " + kind.label + " · " + picked + ": " + queue.size() + " trailers");
         failures = 0;
+        shuffleButton.setVisibility(queue.size() > 2 ? View.VISIBLE : View.GONE);
         if (preload != null) { preload.destroy(); preload = null; }
         if (queue.isEmpty()) {
             if (playing != null) { playing.destroy(); playing = null; }
@@ -926,6 +917,7 @@ public final class PickerActivity extends Activity {
             stopPulse();
             progress.animate().cancel();
             progress.setAlpha(0f);
+            filterButton.requestFocus();
             return;
         }
         empty.setVisibility(View.GONE);
@@ -940,11 +932,6 @@ public final class PickerActivity extends Activity {
         } else {
             show(0);
         }
-    }
-
-    private void shuffleInPlace(List<Discovery.Pick> list) {
-        for (Discovery.Pick p : list) shuffle.computeIfAbsent(p.key, k -> random.nextDouble());
-        list.sort((x, y) -> Double.compare(shuffle.get(x.key), shuffle.get(y.key)));
     }
 
     private Discovery.Pick current() {
@@ -1292,7 +1279,9 @@ public final class PickerActivity extends Activity {
         });
         ring.setOnKeyListener((v, k, e) -> {
             if (k == KeyEvent.KEYCODE_DPAD_UP) {
-                if (e.getAction() == KeyEvent.ACTION_DOWN) watch.requestFocus();
+                if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                    (shuffleButton.getVisibility() == View.VISIBLE ? shuffleButton : filterButton).requestFocus();
+                }
                 return true;
             }
             return k == KeyEvent.KEYCODE_DPAD_DOWN;

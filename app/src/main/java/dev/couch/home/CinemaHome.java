@@ -221,7 +221,10 @@ final class CinemaHome extends FrameLayout {
         dots.setFocusable(true);
         dots.setOnClickListener(
                 v -> {
-                    if (current() != null) owner.openFeatured(current());
+                    Discovery.Pick movie = current();
+                    if (movie == null) return;
+                    if (fromList == null) owner.openFeaturedTrailer(movie);
+                    else owner.openFeatured(movie);
                 });
         dots.setOnKeyListener(
                 (v, k, e) -> {
@@ -678,7 +681,8 @@ final class CinemaHome extends FrameLayout {
         // Titles from a saved clip are already in Watch Later; their extras live under More.
         save.setVisibility(movie.isClip() ? GONE : VISIBLE);
         more.setVisibility(movie.isClip() ? VISIBLE : GONE);
-        trailer.setVisibility(movie.trailer.isEmpty() ? GONE : VISIBLE);
+        // Featured hero titles open Pick Tonight on Select, so only titles brought in from Search show a Trailer button.
+        trailer.setVisibility(fromList != null && !movie.trailer.isEmpty() ? VISIBLE : GONE);
         boolean bookmarked = indexOf(saved, movie.key) >= 0;
         saveIcon.setImageResource(
                 bookmarked ? R.drawable.ic_bookmark_saved : R.drawable.ic_bookmark);
