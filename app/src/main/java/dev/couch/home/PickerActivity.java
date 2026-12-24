@@ -1324,36 +1324,61 @@ public final class PickerActivity extends Activity {
         ImageLoader.shared(this).into(cover, p.art.replace("/original/", "/w780/"), dp(w), null);
         column.addView(ring, new LinearLayout.LayoutParams(WRAP, WRAP));
 
-        // Line 1: quiet tiny tag (Now Playing, or source + kind such as "Saved · Movie"), always subtly readable.
-        TextView tag = Tv.text(this, Tv.Type.LABEL);
-        tag.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 10.5f);
-        tag.setText(isPlaying ? "Now Playing" : cardTag(p));
-        tag.setSingleLine(true);
-        tag.setEllipsize(TextUtils.TruncateAt.END);
-        tag.setAlpha(isPlaying ? 1f : 0.78f);
-        LinearLayout.LayoutParams tagAt = new LinearLayout.LayoutParams(dp(w), WRAP);
-        tagAt.leftMargin = dp(Tv.RING);
-        tagAt.topMargin = dp(Tv.CAPTION_GAP - Tv.RING);
-        column.addView(tag, tagAt);
+        if (isPlaying) {
+            TextView now = Tv.text(this, Tv.Type.LABEL);
+            now.setText("Now Playing");
+            now.setSingleLine(true);
+            now.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams nowAt = new LinearLayout.LayoutParams(dp(w), WRAP);
+            nowAt.leftMargin = dp(Tv.RING);
+            nowAt.topMargin = dp(Tv.CAPTION_GAP - Tv.RING);
+            column.addView(now, nowAt);
+        } else {
+            // Caption shown only on focus: title on line 1, quiet movie/TV icon + source word on line 2.
+            LinearLayout caption = new LinearLayout(this);
+            caption.setOrientation(LinearLayout.VERTICAL);
+            caption.setAlpha(0f);
 
-        // Line 2: full title, shown only when the card is focused.
-        TextView name = Tv.text(this, Tv.Type.CARD_TITLE);
-        name.setText(p.title);
-        name.setSingleLine(true);
-        name.setEllipsize(TextUtils.TruncateAt.END);
-        name.setAlpha(0f);
-        LinearLayout.LayoutParams nameAt = new LinearLayout.LayoutParams(dp(w), WRAP);
-        nameAt.leftMargin = dp(Tv.RING);
-        nameAt.topMargin = dp(2);
-        column.addView(name, nameAt);
+            TextView name = Tv.text(this, Tv.Type.CARD_TITLE);
+            name.setText(p.title);
+            name.setSingleLine(true);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            caption.addView(name, new LinearLayout.LayoutParams(dp(w), WRAP));
 
-        ring.setContentDescription(isPlaying ? p.title + ", now playing" : p.title + ", " + cardTag(p));
+            LinearLayout tagRow = new LinearLayout(this);
+            tagRow.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView kindMark = new ImageView(this);
+            kindMark.setImageResource(p.isShow() ? R.drawable.ic_tv : R.drawable.ic_movie);
+            kindMark.setImageTintList(android.content.res.ColorStateList.valueOf(Tv.Type.LABEL.color));
+            LinearLayout.LayoutParams kmAt = new LinearLayout.LayoutParams(dp(11), dp(11));
+            kmAt.rightMargin = dp(4);
+            tagRow.addView(kindMark, kmAt);
+            TextView tag = Tv.text(this, Tv.Type.LABEL);
+            tag.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 10.5f);
+            tag.setText(cardTag(p));
+            tag.setSingleLine(true);
+            tag.setEllipsize(TextUtils.TruncateAt.END);
+            tagRow.addView(tag, new LinearLayout.LayoutParams(0, WRAP, 1f));
+            LinearLayout.LayoutParams tagAt = new LinearLayout.LayoutParams(dp(w), WRAP);
+            tagAt.topMargin = dp(2);
+            caption.addView(tagRow, tagAt);
+
+            LinearLayout.LayoutParams capAt = new LinearLayout.LayoutParams(dp(w), WRAP);
+            capAt.leftMargin = dp(Tv.RING);
+            capAt.topMargin = dp(Tv.CAPTION_GAP - Tv.RING);
+            column.addView(caption, capAt);
+
+            ring.setTag(caption);
+        }
+
+        ring.setContentDescription(isPlaying ? p.title + ", now playing"
+                : p.title + ", " + cardTag(p) + (p.isShow() ? " TV show" : " movie"));
         ring.setOnFocusChangeListener((v, has) -> {
             Tiles.lift(ring, has);
             if (has && cards.indexOfChild(column) >= cards.getChildCount() - 3) appendUpNext();
             if (isPlaying) return;
-            tag.animate().alpha(has ? 1f : 0.78f).setDuration(Tv.QUICK).start();
-            name.animate().alpha(has ? 1f : 0f).setDuration(Tv.QUICK).start();
+            View cap = (View) ring.getTag();
+            if (cap != null) cap.animate().alpha(has ? 1f : 0f).setDuration(Tv.QUICK).start();
         });
         ring.setOnClickListener(v -> {
             if (!isPlaying) play(p);
@@ -1374,15 +1399,14 @@ public final class PickerActivity extends Activity {
         return column;
     }
 
-    /** Quiet, compact source + kind label under each Up Next card: "Saved · Movie", "In Theatres", "Trending · Show". */
+    /** Quiet single-word source label beside the movie/TV icon under each Up Next card. */
     private String cardTag(Discovery.Pick p) {
-        String kindWord = p.isShow() ? "Show" : "Movie";
-        if (likeOf.containsKey(p.key)) return "Similar · " + kindWord;
+        if (likeOf.containsKey(p.key)) return "Similar";
         if (source == Source.THEATRES || indexOf(theatres, p.key) >= 0) return "In Theatres";
-        if (source == Source.COMING || indexOf(coming, p.key) >= 0) return "Coming · " + kindWord;
-        if (inWatchLater(p)) return "Saved · " + kindWord;
-        if (indexOf(pool, p.key) >= 0 && indexOf(Discovery.cached(this), p.key) < 0) return "Popular · " + kindWord;
-        return "Trending · " + kindWord;
+        if (source == Source.COMING || indexOf(coming, p.key) >= 0) return "Coming Soon";
+        if (inWatchLater(p)) return "Saved";
+        if (indexOf(pool, p.key) >= 0 && indexOf(Discovery.cached(this), p.key) < 0) return "Popular";
+        return "Trending";
     }
 
     /** Plays a title from Up Next. One played earlier on another shelf joins this one, right after the current. */
