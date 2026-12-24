@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.drawable.GradientDrawable;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -14,6 +15,7 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -28,23 +30,26 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Translucent voice overlay opened by the remote's Mic button (or adb for testing).
- * Records from the remote mic, transcribes on-device with Whistle, routes via Needle 3 / Gemini
- * according to Settings → Voice, shows which engine answered + latency, and runs the command.
+ * Translucent voice overlay opened by the remote's Mic button (WEB_SEARCH / ASSIST / TellyVoiceService).
+ * Shows a live 5-bar audio level meter while listening, displays the transcript as soon as Whistle finishes,
+ * then shows the routed action + engine/latency badge clearly before launching.
  */
 public final class VoiceActivity extends Activity {
     private static final String TAG = "CouchVoice";
     private static final int SAMPLE_RATE = 16000;
     private static final int MAX_RECORD_MS = 6500;
-    private static final int SILENCE_STOP_MS = 1200;
+    private static final int SILENCE_STOP_MS = 950;
     private static final int REQ_AUDIO = 41;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private volatile boolean stopRecording, cancelled;
 
+    private FrameLayout micRing;
+    private GradientDrawable micRingBg;
     private ImageView micIcon;
-    private TextView primary, badge;
+    private View[] meterBars;
+    private TextView primary, secondary, badge;
     private android.animation.ObjectAnimator pulse;
 
     @Override protected void onCreate(Bundle state) {
@@ -67,21 +72,60 @@ public final class VoiceActivity extends Activity {
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackground(Tv.panel(this, 24));
-        int hPad = Tv.dp(this, 22), vPad = Tv.dp(this, 16);
+        int hPad = Tv.dp(this, 20), vPad = Tv.dp(this, 16);
         bar.setPadding(hPad, vPad, hPad, vPad);
 
+        // Circular mic badge: glows red while actively listening, neutral glass while thinking/done.
+        micRing = new FrameLayout(this);
+        micRingBg = new GradientDrawable();
+        micRingBg.setShape(GradientDrawable.OVAL);
+        micRingBg.setColor(Tv.TESTING_DOT);
+        micRing.setBackground(micRingBg);
         micIcon = new ImageView(this);
         micIcon.setImageResource(R.drawable.ic_mic);
         micIcon.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
-        LinearLayout.LayoutParams micAt = new LinearLayout.LayoutParams(Tv.dp(this, 20), Tv.dp(this, 20));
-        micAt.rightMargin = Tv.dp(this, 14);
-        bar.addView(micIcon, micAt);
+        micRing.addView(micIcon, new FrameLayout.LayoutParams(Tv.dp(this, 18), Tv.dp(this, 18), Gravity.CENTER));
+        LinearLayout.LayoutParams ringAt = new LinearLayout.LayoutParams(Tv.dp(this, 38), Tv.dp(this, 38));
+        ringAt.rightMargin = Tv.dp(this, 14);
+        bar.addView(micRing, ringAt);
 
+        // Live 5-bar audio level meter (bounces in real time with mic input).
+        LinearLayout meter = new LinearLayout(this);
+        meter.setOrientation(LinearLayout.HORIZONTAL);
+        meter.setGravity(Gravity.CENTER_VERTICAL);
+        meterBars = new View[5];
+        for (int i = 0; i < meterBars.length; i++) {
+            View b = new View(this);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(0xE6FFFFFF);
+            bg.setCornerRadius(Tv.dp(this, 2));
+            b.setBackground(bg);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Tv.dp(this, 3), Tv.dp(this, 6));
+            if (i > 0) lp.leftMargin = Tv.dp(this, 3);
+            meter.addView(b, lp);
+            meterBars[i] = b;
+        }
+        LinearLayout.LayoutParams meterAt = new LinearLayout.LayoutParams(-2, Tv.dp(this, 26));
+        meterAt.rightMargin = Tv.dp(this, 14);
+        bar.addView(meter, meterAt);
+
+        // Two-line text stack: spoken transcript on top, status/action underneath.
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
         primary = Tv.text(this, Tv.Type.ROW);
-        primary.setText("Listening…");
+        primary.setText("Listening — speak now");
         primary.setSingleLine(true);
         primary.setEllipsize(TextUtils.TruncateAt.END);
-        bar.addView(primary, new LinearLayout.LayoutParams(0, -2, 1f));
+        textCol.addView(primary, new LinearLayout.LayoutParams(-1, -2));
+
+        secondary = Tv.text(this, Tv.Type.LABEL);
+        secondary.setText("Press Select when done · Back to cancel");
+        secondary.setSingleLine(true);
+        secondary.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams secAt = new LinearLayout.LayoutParams(-1, -2);
+        secAt.topMargin = Tv.dp(this, 4);
+        textCol.addView(secondary, secAt);
+        bar.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1f));
 
         badge = Tv.text(this, Tv.Type.LABEL);
         badge.setText(VoiceEngine.mode(this).label);
@@ -90,7 +134,7 @@ public final class VoiceActivity extends Activity {
         badgeAt.leftMargin = Tv.dp(this, 16);
         bar.addView(badge, badgeAt);
 
-        FrameLayout.LayoutParams barAt = new FrameLayout.LayoutParams(Tv.dp(this, 640), -2,
+        FrameLayout.LayoutParams barAt = new FrameLayout.LayoutParams(Tv.dp(this, 700), -2,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         barAt.bottomMargin = Tv.dp(this, Tv.SAFE_BOTTOM + 12);
         root.addView(bar, barAt);
@@ -125,11 +169,34 @@ public final class VoiceActivity extends Activity {
         }
     }
 
+    private void setListeningVisual(boolean listening) {
+        micRingBg.setColor(listening ? Tv.TESTING_DOT : Tv.CHOSEN);
+        if (listening) {
+            startPulse();
+        } else {
+            stopPulse();
+            setMeterLevel(0f);
+        }
+    }
+
+    private void setMeterLevel(float norm) {
+        if (meterBars == null) return;
+        float[] shape = {0.45f, 0.8f, 1.0f, 0.8f, 0.45f};
+        for (int i = 0; i < meterBars.length; i++) {
+            int hDp = Math.round(5 + 19 * norm * shape[i]);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) meterBars[i].getLayoutParams();
+            if (lp.height != Tv.dp(this, hDp)) {
+                lp.height = Tv.dp(this, hDp);
+                meterBars[i].setLayoutParams(lp);
+            }
+        }
+    }
+
     private void startPulse() {
         stopPulse();
         if (!Tv.motion()) return;
-        pulse = android.animation.ObjectAnimator.ofFloat(micIcon, "alpha", 0.35f, 1f);
-        pulse.setDuration(550);
+        pulse = android.animation.ObjectAnimator.ofFloat(micRing, "alpha", 0.55f, 1f);
+        pulse.setDuration(480);
         pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
         pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
         pulse.start();
@@ -138,35 +205,43 @@ public final class VoiceActivity extends Activity {
     private void stopPulse() {
         if (pulse != null) pulse.cancel();
         pulse = null;
-        if (micIcon != null) micIcon.setAlpha(1f);
+        if (micRing != null) micRing.setAlpha(1f);
     }
 
     private void startListening() {
         VoiceEngine.Mode mode = VoiceEngine.mode(this);
-        primary.setText("Listening…");
+        primary.setText("Listening — speak now");
+        secondary.setText("Press Select when done · Back to cancel");
         badge.setText(mode.label);
-        startPulse();
+        setListeningVisual(true);
         io.execute(() -> {
             try {
                 if (!VoiceEngine.modelsReady(this, mode)) {
-                    VoiceEngine.ensureModels(this, mode, msg -> main.post(() -> primary.setText(msg)));
+                    VoiceEngine.ensureModels(this, mode, msg -> main.post(() -> {
+                        primary.setText(msg);
+                        secondary.setText("First-time setup");
+                    }));
                 }
                 String toolsJson = VoiceEngine.writeToolsAndKeywords(this);
-                // Warm Needle 3 in parallel while we record if needed.
                 if (mode != VoiceEngine.Mode.CLOUD) {
                     new Thread(() -> {
                         try { VoiceEngine.warmNeedle(this, toolsJson); } catch (Exception ignored) { }
                     }, "needle-warm").start();
                 }
-                main.post(() -> primary.setText("Listening…"));
+                main.post(() -> {
+                    primary.setText("Listening — speak now");
+                    secondary.setText("Press Select when done · Back to cancel");
+                    setListeningVisual(true);
+                });
                 File wav = recordAudio();
                 if (cancelled || wav == null) {
-                    main.post(this::finish);
+                    main.post(() -> showError("Didn't hear anything"));
                     return;
                 }
                 main.post(() -> {
-                    stopPulse();
-                    primary.setText("Thinking…");
+                    setListeningVisual(false);
+                    primary.setText("Transcribing…");
+                    secondary.setText("Whistle on-device");
                 });
                 long t0 = System.currentTimeMillis();
                 String text = VoiceEngine.transcribe(this, wav);
@@ -176,7 +251,10 @@ public final class VoiceActivity extends Activity {
                     main.post(() -> showError("Didn't catch that"));
                     return;
                 }
-                main.post(() -> primary.setText("“" + text + "”"));
+                main.post(() -> {
+                    primary.setText("“" + text + "”");
+                    secondary.setText("Routing command…");
+                });
                 VoiceEngine.Result res = VoiceEngine.route(this, text, sttMs, mode, toolsJson);
                 if (!cancelled) main.post(() -> finishWith(res));
             } catch (Exception e) {
@@ -188,7 +266,9 @@ public final class VoiceActivity extends Activity {
 
     private void runWavFile(File wav) {
         VoiceEngine.Mode mode = VoiceEngine.mode(this);
+        setListeningVisual(false);
         primary.setText("Transcribing…");
+        secondary.setText("Whistle on-device");
         badge.setText(mode.label);
         io.execute(() -> {
             try {
@@ -197,7 +277,10 @@ public final class VoiceActivity extends Activity {
                 long t0 = System.currentTimeMillis();
                 String text = VoiceEngine.transcribe(this, wav);
                 long sttMs = System.currentTimeMillis() - t0;
-                main.post(() -> primary.setText("“" + text + "”"));
+                main.post(() -> {
+                    primary.setText("“" + text + "”");
+                    secondary.setText("Routing command…");
+                });
                 VoiceEngine.Result res = VoiceEngine.route(this, text, sttMs, mode, toolsJson);
                 if (!cancelled) main.post(() -> finishWith(res));
             } catch (Exception e) {
@@ -209,7 +292,9 @@ public final class VoiceActivity extends Activity {
 
     private void runPromptOnly(String prompt) {
         VoiceEngine.Mode mode = VoiceEngine.mode(this);
+        setListeningVisual(false);
         primary.setText("“" + prompt + "”");
+        secondary.setText("Routing command…");
         badge.setText(mode.label);
         io.execute(() -> {
             try {
@@ -249,13 +334,20 @@ public final class VoiceActivity extends Activity {
                 System.arraycopy(chunk, 0, all, total, n);
                 total += n;
                 double rms = rms(chunk, n);
+                float level = (float) Math.min(1.0, Math.max(0.0, (rms - 120.0) / 2400.0));
                 long now = System.currentTimeMillis();
-                if (rms > 600) {
-                    heardSpeech = true;
+                boolean loud = rms > 380;
+                if (loud) {
+                    if (!heardSpeech) {
+                        heardSpeech = true;
+                        main.post(() -> primary.setText("Hearing you…"));
+                    }
                     lastVoiceAt = now;
-                } else if (heardSpeech && now - lastVoiceAt >= SILENCE_STOP_MS) {
+                }
+                main.post(() -> setMeterLevel(level));
+                if (heardSpeech && now - lastVoiceAt >= SILENCE_STOP_MS) {
                     break;
-                } else if (!heardSpeech && now - startAt >= 4500) {
+                } else if (!heardSpeech && now - startAt >= 5000) {
                     break;
                 }
             }
@@ -276,13 +368,14 @@ public final class VoiceActivity extends Activity {
     }
 
     private void finishWith(VoiceEngine.Result res) {
-        stopPulse();
+        setListeningVisual(false);
         badge.setText(res.badge());
         if (res.call == null) {
             showError("Didn't catch that");
             return;
         }
         primary.setText("“" + res.transcript + "”");
+        secondary.setText(describeAction(res.call));
         Log.i(TAG, "Result: " + res.transcript + " -> " + res.call.name + " " + res.call.args
                 + " (" + res.badge() + ")");
         main.postDelayed(() -> {
@@ -290,7 +383,28 @@ public final class VoiceActivity extends Activity {
                 dispatch(res.call);
                 finish();
             }
-        }, 900);
+        }, 1600);
+    }
+
+    private static String describeAction(VoiceEngine.Call call) {
+        JSONObject a = call.args;
+        switch (call.name) {
+            case "open_app":
+                return "Opening " + a.optString("app_name", "app");
+            case "open_pick_tonight": {
+                StringBuilder sb = new StringBuilder("Opening Pick Tonight");
+                String src = a.optString("source", "");
+                String genre = a.optString("genre", "");
+                if (!src.isEmpty()) sb.append(" · ").append(src.replace('_', ' '));
+                if (!genre.isEmpty()) sb.append(" · ").append(genre);
+                return sb.toString();
+            }
+            case "open_section":
+                return "Opening " + a.optString("section", "Home").replace('_', ' ');
+            case "search_title":
+            default:
+                return "Searching “" + a.optString("query", "") + "”";
+        }
     }
 
     private void dispatch(VoiceEngine.Call call) {
@@ -345,8 +459,9 @@ public final class VoiceActivity extends Activity {
     }
 
     private void showError(String msg) {
-        stopPulse();
+        setListeningVisual(false);
         primary.setText(msg);
+        secondary.setText("");
         main.postDelayed(this::finish, 1800);
     }
 
