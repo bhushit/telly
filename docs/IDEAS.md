@@ -170,6 +170,11 @@ Two people deciding what to watch, in under two minutes. The old screen (picks, 
 - **Actions:** save, not interested, open in its app, more like this. Saves and skips feed Personal picks.
 - **Needs:** a bigger pool than today's trending edition (about 18 titles); TMDB discover by type and genre, filtered to our services, can supply it. Preload the next trailer so there is no 3-second gap.
 
+### Local theatre showtimes (for In Theatres)
+Raised 2026-12-24. For movies in **In Theatres**, show nearby theatres and showtimes right on the TV instead of handing off to Google TV search (`Where to Watch`).
+- **Feasible via a small home-Mac or Worker job** (keeping the TV thin): Telly already knows the household's location (from Local Weather) or a configured ZIP code; a scheduled job on the Mac mini can pull local showtimes (e.g., via SerpApi's Google Showtimes API, MovieGlu, or Fandango/AMC theatre pages) and publish a small JSON feed keyed by TMDB ID or title.
+- **TV UX:** show today's/tonight's times per nearby theatre (e.g., AMC / Regal / Cinemark) in a side panel or under *Showtimes*, with a QR code to open the ticket page on a phone.
+
 ### Briefing
 One finished edition of a narrated story with a still, a headline, a source and a duration. Still uses the older styles.
 
