@@ -35,6 +35,13 @@ final class SettingsPage extends FrameLayout {
         /** Whether the Home button opens Couch (HomeRedirect is on). */
         boolean couchIsHome();
 
+        /** Whether Telly is set as the TV's default Assistant (remote Mic button). */
+        boolean voiceIsAssistant();
+
+        String voiceSummary();
+
+        void chooseVoiceMode(View row);
+
         /** How many Continue Watching entries the viewer removed from Home. */
         int hiddenWatchCount();
 
@@ -133,10 +140,14 @@ final class SettingsPage extends FrameLayout {
             row("Hidden from Pick Tonight", hiddenPicks + " · Show again", null, null, state::restorePicker);
         row("Home Apps", state.homeArranged() ? "Your arrangement" : "Most used", null, null,
                 state.homeArranged() ? () -> state.resetHome(list.findViewWithTag("Home Apps")) : null);
+        row("Voice", state.voiceSummary(), null, null,
+                () -> state.chooseVoiceMode(list.findViewWithTag("Voice")));
 
         group("TV");
         row("Home Button", state.couchIsHome() ? "Opens Telly" : "Opens Google TV",
                 new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), null, null);
+        row("Voice Button", state.voiceIsAssistant() ? "Opens Telly Voice" : "Opens Google Assistant",
+                new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS), null, null);
         row("Network", network(ctx), new Intent(Settings.ACTION_WIFI_SETTINGS), null, null);
         row("Inputs", null, new Intent("com.android.tv.action.VIEW_INPUTS"), null, null);
         row("Quick Settings", null, new Intent("android.app.action.OPEN_NOTIFICATION_HANDLER_PANEL"), null, null);

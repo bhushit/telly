@@ -157,13 +157,24 @@ public final class PickerActivity extends Activity {
                 Log.w(TAG, "Couldn't read the featured title", e);
             }
             source = Source.POPULAR;
-        } else if ("theatres".equals(srcExtra)) {
+        } else if ("theatres".equals(srcExtra) || "in_theatres".equals(srcExtra)) {
             source = Source.THEATRES;
-        } else if ("coming".equals(srcExtra)) {
+        } else if ("coming".equals(srcExtra) || "coming_soon".equals(srcExtra)) {
             source = Source.COMING;
+        } else if ("watch_later".equals(srcExtra)) {
+            source = Source.LATER;
+        } else if ("new_and_popular".equals(srcExtra)) {
+            source = Source.POPULAR;
+        } else if ("everything".equals(srcExtra)) {
+            source = Source.EVERYTHING;
         } else if (startKey != null) {
             source = Source.LATER;
         }
+        String kindExtra = getIntent().getStringExtra(EXTRA_KIND);
+        if ("movies".equals(kindExtra)) kind = Kind.MOVIES;
+        else if ("shows".equals(kindExtra)) kind = Kind.SHOWS;
+        String genreExtra = getIntent().getStringExtra(EXTRA_GENRE);
+        if (genreExtra != null && GENRES.containsKey(genreExtra)) picked.add(genreExtra);
         theatres = Discovery.inTheatres(this);
         coming = Discovery.comingSoon(this);
         saved = new ArrayList<>(Discovery.stored(this, "saved"));
@@ -211,7 +222,8 @@ public final class PickerActivity extends Activity {
         return getSharedPreferences("picker", MODE_PRIVATE);
     }
 
-    private static final String EXTRA_START = "start", EXTRA_LIKE = "like", EXTRA_HERO = "hero", EXTRA_SOURCE = "source";
+    private static final String EXTRA_START = "start", EXTRA_LIKE = "like", EXTRA_HERO = "hero",
+            EXTRA_SOURCE = "source", EXTRA_KIND = "kind", EXTRA_GENRE = "genre";
 
     /** Pick Tonight playing trailers of titles like this one (More Like This in Watch History). */
     static Intent like(android.content.Context ctx, String key) {
@@ -248,6 +260,15 @@ public final class PickerActivity extends Activity {
         return new Intent(ctx, PickerActivity.class)
                 .putExtra(EXTRA_SOURCE, sourceName)
                 .putExtra(EXTRA_START, key);
+    }
+
+    /** Pick Tonight opened by Telly Voice with optional source, kind and genre filters. */
+    static Intent fromVoice(android.content.Context ctx, String sourceName, String kindName, String genreName) {
+        Intent i = new Intent(ctx, PickerActivity.class);
+        if (sourceName != null && !sourceName.isEmpty()) i.putExtra(EXTRA_SOURCE, sourceName);
+        if (kindName != null && !kindName.isEmpty()) i.putExtra(EXTRA_KIND, kindName);
+        if (genreName != null && !genreName.isEmpty()) i.putExtra(EXTRA_GENRE, genreName);
+        return i;
     }
 
     /** Pick Tonight showing New & Popular, with the selected hero title even if the edition refreshes. */

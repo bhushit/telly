@@ -159,6 +159,16 @@ Two rows sit below Watch Later on Home (and also appear under *From* in Pick Ton
 - **In Theatres** (`movie/now_playing`, US): current theatrical releases with landscape artwork, release date captions ("In theatres · Dec 19"), and trailers. Selecting a card opens Pick Tonight on that movie with the rest of *In Theatres* in *Up Next*; bookmarking saves it to Watch Later.
 - **Coming Soon**: starts with returning shows the household follows (from Watch Later, Watch History and Continue Watching) that have an upcoming episode or season on TMDB ("New Season · Jan 15"), followed by upcoming US movies (`movie/upcoming`) ranked toward the household's saved and watched genres ("Coming Jan 23"). Selecting any card opens its trailer in Pick Tonight.
 
+## Telly Voice
+
+Pressing the remote's Mic button from any app (via `TellyVoiceService`, registered as the TV's default Assistant) opens a translucent dark-glass bottom bar (`VoiceActivity`). It records 16 kHz mono audio from the remote mic, transcribes on-device with Cactus Compute's **Whistle** (16.9 MB), and routes the command using the mode chosen in **Settings → Home → Voice**:
+
+- **Hybrid · Needle → Gemini** *(default)*: routes on-device via a warm **Needle 3** (35.3 MB) server with a cached `--tool-index` and fixed enum schemas, falling back to **Gemini Flash** when Needle's confidence is below 50% (if `GEMINI_API_KEY` is configured at build time).
+- **On-device · Whistle + Needle**: 100% offline.
+- **Cloud · Whistle + Gemini**: on-device transcription with Gemini Flash routing.
+
+A quiet label on the right of the bar reports which engine answered, total latency, and Needle's confidence so you can compare how each mode feels. Supported commands: opening an installed app, searching a movie/show/person, opening Pick Tonight filtered by source/kind/genre, and opening Watch History, In Theatres, Coming Soon, or Settings.
+
 ## Watch History
 
 What this TV has watched, from the watch history Telly keeps (`History`, `Viewing`; see AGENTS.md). Opened from Apps → Telly → **Watch History** (`HistoryActivity`, mark `ic_history`). It isn't on Home.

@@ -160,6 +160,7 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
         screen.setComingSoon(Discovery.comingSoon(this));
         debugShow(getIntent());
         searchPerson(getIntent());
+        handleVoiceIntent(getIntent());
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -167,9 +168,38 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
         if (ACTION_HOME.equals(intent.getAction())) screen.goHome();
         debugShow(intent);
         searchPerson(intent);
+        handleVoiceIntent(intent);
     }
 
     static final String ACTION_PERSON = "dev.couch.home.PERSON";
+    static final String ACTION_VOICE_SEARCH = "dev.couch.home.VOICE_SEARCH";
+    static final String ACTION_VOICE_SECTION = "dev.couch.home.VOICE_SECTION";
+
+    static Intent voiceSearch(Context ctx, String query) {
+        return new Intent(ctx, HomeActivity.class)
+                .setAction(ACTION_VOICE_SEARCH)
+                .putExtra("query", query)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
+    static Intent voiceSection(Context ctx, String section) {
+        return new Intent(ctx, HomeActivity.class)
+                .setAction(ACTION_VOICE_SECTION)
+                .putExtra("section", section)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+    }
+
+    private void handleVoiceIntent(Intent intent) {
+        if (intent == null) return;
+        String action = intent.getAction();
+        if (ACTION_VOICE_SEARCH.equals(action)) {
+            String q = intent.getStringExtra("query");
+            if (q != null && !q.isEmpty()) screen.voiceSearch(q);
+        } else if (ACTION_VOICE_SECTION.equals(action)) {
+            String sec = intent.getStringExtra("section");
+            if (sec != null && !sec.isEmpty()) screen.voiceSection(sec);
+        }
+    }
 
     /** Search opened on one person's titles: a face chosen in Watch History's side panel. */
     static Intent person(android.content.Context ctx, int id, String name, String photo) {

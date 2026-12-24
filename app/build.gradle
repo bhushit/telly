@@ -13,6 +13,7 @@ android {
         buildConfigField 'String', 'CLIPS_URL', groovy.json.JsonOutput.toJson(System.getenv('TELLY_CLIPS_URL') ?: '')
         buildConfigField 'String', 'TMDB_TOKEN', groovy.json.JsonOutput.toJson(System.getenv('TMDB_READ_ACCESS_TOKEN') ?: '')
         buildConfigField 'String', 'MDBLIST_KEY', groovy.json.JsonOutput.toJson(System.getenv('TELLY_MDBLIST_API_KEY') ?: '')
+        buildConfigField 'String', 'GEMINI_KEY', groovy.json.JsonOutput.toJson(System.getenv('TELLY_GEMINI_API_KEY') ?: System.getenv('GEMINI_API_KEY') ?: '')
         applicationId 'dev.couch.home'
         // Android 8 and later. Developed on Google TV 14 (onn 4K Pro).
         minSdk 26
@@ -23,6 +24,13 @@ android {
 
     buildFeatures {
         buildConfig true
+    }
+
+    packaging {
+        jniLibs {
+            // Unpack libcactus_bin.so into nativeLibraryDir so ProcessBuilder can run it on Android 14.
+            useLegacyPackaging = true
+        }
     }
 
     // Optional score artwork for a personal build. This directory contains only assets to package.

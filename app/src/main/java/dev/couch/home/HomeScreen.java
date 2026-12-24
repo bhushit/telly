@@ -282,6 +282,22 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         if (page == Page.SEARCH) search.voiceResult(words);
     }
 
+    void voiceSearch(String query) {
+        backFromPerson = null;
+        searchFrom = Page.HOME;
+        fromSearch = null;
+        show(Page.SEARCH, null);
+        search.voiceResult(query);
+    }
+
+    void voiceSection(String section) {
+        if ("settings".equals(section)) {
+            show(Page.SETTINGS, null);
+        } else {
+            show(Page.HOME, null);
+        }
+    }
+
     // ------------------------------------------------------------------ SearchPage.Owner
 
     @Override
@@ -643,6 +659,32 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
     @Override public int hiddenWatchCount() { return HiddenWatch.count(ctx); }
 
     @Override public boolean couchIsHome() { return HomeRedirect.enabled(ctx); }
+
+    @Override public boolean voiceIsAssistant() { return VoiceEngine.isAssistant(ctx); }
+
+    @Override public String voiceSummary() {
+        VoiceEngine.Mode m = VoiceEngine.mode(ctx);
+        if (m != VoiceEngine.Mode.ON_DEVICE && !VoiceEngine.hasGeminiKey())
+            return m.label + " (no Gemini key)";
+        return m.label;
+    }
+
+    @Override public void chooseVoiceMode(View row) {
+        VoiceEngine.Mode cur = VoiceEngine.mode(ctx);
+        List<TvMenu.Item> choices = new ArrayList<>();
+        for (VoiceEngine.Mode m : VoiceEngine.Mode.values()) {
+            choices.add(TvMenu.Item.choice(m.label, m == cur, () -> {
+                VoiceEngine.setMode(ctx, m);
+                toast.flash("Voice: " + m.label);
+                settings.refresh("Voice");
+            }));
+        }
+        choices.add(new TvMenu.Item("Test Telly Voice", () ->
+                host.start(new Intent(ctx, VoiceActivity.class))));
+        settings.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        menu.show(row, "Telly Voice", choices,
+                () -> settings.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS));
+    }
 
     @Override
     public void restoreWatch() {
