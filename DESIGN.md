@@ -223,7 +223,7 @@ Each month's watching, presented as an awards night (`MonthActivity`, numbers fr
 
 ## Ambient
 
-When nobody has pressed a key for 3 minutes, Home gives way to the ambient screen (`Ambient`), and **the TV becomes a painting**. A work from The Met fills the whole screen, centred, and hangs still for 40 seconds. It doesn't pan: a slow pan on a 1080p interface scaled to 4K either shimmers or steps. For the first 10 seconds of each work, its gallery label (title in `CARD_TITLE`, artist and date in `DETAIL`, "The Metropolitan Museum of Art" in `LABEL`) and the time with date and weather show on a soft bottom shade, then fade so only the painting remains. Works crossfade. From 10 pm to 6 am everything dims.
+When nobody has pressed a key for 3 minutes, Home gives way to the ambient screen (`Ambient`), and **the TV becomes a painting**. A work from The Met fills the whole screen, centred, and hangs still for 40 seconds. It doesn't pan: a slow pan on a 1080p interface scaled to 4K either shimmers or steps. For the first 10 seconds of each work, its gallery label (title in `CARD_TITLE`, artist and date in `DETAIL`, "The Metropolitan Museum of Art" in `LABEL`) and the time with date and weather (both units, local first, set off from the date by a line: "Monday 7 December | 55°F / 13°C clear") show on a soft bottom shade, then fade so only the painting remains. Works crossfade. From 10 pm to 6 am everything dims.
 
 - Only landscape-shaped works (wider than about 1.15 : 1) are used. Portraits would show as a band across the middle, so they're left out rather than cropped.
 - Frame edges, unpainted canvas and print margins are trimmed, so nothing but the image fills the TV.

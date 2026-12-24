@@ -28,4 +28,11 @@ public class WeatherTest {
         assertFalse(Weather.usesFahrenheit(Locale.UK));
         assertFalse(Weather.usesFahrenheit(Locale.GERMANY));
     }
+
+    @Test
+    public void showsBothUnitsLocalFirst() {
+        assertEquals("55°F / 13°C", new Weather.Now(55.4, true, Weather.Kind.CLOUD).tempLabel());
+        assertEquals("13°C / 55°F", new Weather.Now(12.8, false, Weather.Kind.CLOUD).tempLabel());
+        assertEquals("32°F / 0°C", new Weather.Now(32, true, Weather.Kind.SNOW).tempLabel());
+    }
 }

@@ -28,18 +28,21 @@ final class Weather {
     enum Kind { CLEAR, CLEAR_NIGHT, PARTLY, CLOUD, FOG, RAIN, SNOW, STORM }
 
     static final class Now {
-        final int temp;
+        /** In the local unit ({@link #fahrenheit}), rounded; {@link #other} is the same reading in the other unit. */
+        final int temp, other;
         final boolean fahrenheit;
         final Kind kind;
 
-        Now(int temp, boolean fahrenheit, Kind kind) {
-            this.temp = temp;
+        Now(double reading, boolean fahrenheit, Kind kind) {
+            this.temp = (int) Math.round(reading);
+            this.other = (int) Math.round(fahrenheit ? (reading - 32) * 5 / 9 : reading * 9 / 5 + 32);
             this.fahrenheit = fahrenheit;
             this.kind = kind;
         }
 
+        /** Both units, the local one first: "55°F / 13°C". */
         String tempLabel() {
-            return temp + "°";
+            return fahrenheit ? temp + "°F / " + other + "°C" : temp + "°C / " + other + "°F";
         }
 
         String word() {
@@ -77,8 +80,7 @@ final class Weather {
 
     static Now parse(String json, boolean fahrenheit) throws Exception {
         JSONObject cur = new JSONObject(json).getJSONObject("current");
-        int temp = (int) Math.round(cur.getDouble("temperature_2m"));
-        return new Now(temp, fahrenheit, kindOf(cur.getInt("weather_code"), cur.optInt("is_day", 1) == 1));
+        return new Now(cur.getDouble("temperature_2m"), fahrenheit, kindOf(cur.getInt("weather_code"), cur.optInt("is_day", 1) == 1));
     }
 
     /** Blocking; call off the main thread. Null when there is no permission, no position or no network. */

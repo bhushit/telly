@@ -153,7 +153,7 @@ final class Ambient extends FrameLayout {
         position = prefs.getInt("position", 0);
     }
 
-    /** Clock and the line under it, such as "Tuesday 1 December · 55° cloudy". */
+    /** Clock and the line under it, such as "Tuesday 1 December | 55°F / 13°C cloudy". */
     void setTime(String time, String line) {
         clock.setText(time);
         day.setText(line);

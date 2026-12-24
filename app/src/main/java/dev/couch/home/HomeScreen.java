@@ -610,7 +610,7 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
     private void updateIdleText() {
         String line = new SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(new Date());
         if (weather != null)
-            line += "  ·  " + weather.tempLabel() + " " + weather.word().toLowerCase(Locale.getDefault());
+            line += "  |  " + weather.tempLabel() + " " + weather.word().toLowerCase(Locale.getDefault());
         ambient.setTime(clockText, line);
     }
 

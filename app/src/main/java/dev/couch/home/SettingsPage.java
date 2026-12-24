@@ -123,7 +123,7 @@ final class SettingsPage extends FrameLayout {
                 state.listingsAllowed() ? appDetails() : null, state::allowListings);
         Weather.Now now = state.weather();
         if (!state.locationAllowed()) row("Local Weather", "Off · Allow", null, null, state::allowLocation);
-        else row("Local Weather", now != null ? now.tempLabel() + " · " + cap(now.word()) : "On", null,
+        else row("Local Weather", now != null ? now.tempLabel() + "  |  " + cap(now.word()) : "On", null,
                 appDetails(), null);
         int hiddenWatch = state.hiddenWatchCount();
         if (hiddenWatch > 0)
