@@ -42,6 +42,10 @@ final class SettingsPage extends FrameLayout {
 
         void chooseVoiceMode(View row);
 
+        boolean pickerFullScreen();
+
+        void togglePickerFullScreen();
+
         /** How many Continue Watching entries the viewer removed from Home. */
         int hiddenWatchCount();
 
@@ -142,6 +146,8 @@ final class SettingsPage extends FrameLayout {
                 state.homeArranged() ? () -> state.resetHome(list.findViewWithTag("Home Apps")) : null);
         row("Voice", state.voiceSummary(), null, null,
                 () -> state.chooseVoiceMode(list.findViewWithTag("Voice")));
+        row("Full-Screen Trailers", state.pickerFullScreen() ? "On · After 12s" : "Off", null, null,
+                state::togglePickerFullScreen);
 
         group("TV");
         row("Home Button", state.couchIsHome() ? "Opens Telly" : "Opens Google TV",

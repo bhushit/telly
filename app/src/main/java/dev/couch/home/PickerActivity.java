@@ -50,8 +50,8 @@ public final class PickerActivity extends Activity {
     private static final float BACKDROP = .5f;
     /** Trailers keep the screen awake, but stop after this long without a key press, so the TV can still sleep. */
     private static final long IDLE_MS = 20L * 60 * 1000;
-    /** After this long with no key press while a trailer plays, it fills the whole screen; any key brings the UI back. */
-    private static final long FULLSCREEN_MS = 6_000;
+    /** After this long with no key press while a trailer plays (when enabled in Settings), it fills the screen. */
+    private static final long FULLSCREEN_MS = 12_000;
 
     /** Where titles come from, inside the Filter menu. */
     private enum Source {
@@ -280,6 +280,15 @@ public final class PickerActivity extends Activity {
             throw new IllegalStateException("Couldn't write the featured title", e);
         }
         return intent;
+    }
+
+    /** Whether Pick Tonight expands trailers to full screen when idle (off by default; toggled in Settings). */
+    static boolean idleFullScreen(android.content.Context ctx) {
+        return ctx.getSharedPreferences("picker", MODE_PRIVATE).getBoolean("idle_fullscreen", false);
+    }
+
+    static void setIdleFullScreen(android.content.Context ctx, boolean on) {
+        ctx.getSharedPreferences("picker", MODE_PRIVATE).edit().putBoolean("idle_fullscreen", on).apply();
     }
 
     /** Titles marked Not Interested or Already Watched, for Settings. */
@@ -1315,21 +1324,35 @@ public final class PickerActivity extends Activity {
         ImageLoader.shared(this).into(cover, p.art.replace("/original/", "/w780/"), dp(w), null);
         column.addView(ring, new LinearLayout.LayoutParams(WRAP, WRAP));
 
-        TextView name = Tv.text(this, isPlaying ? Tv.Type.LABEL : Tv.Type.CARD_TITLE);
-        name.setText(isPlaying ? "Now Playing" : p.title);
+        // Line 1: quiet tiny tag (Now Playing, or source + kind such as "Saved · Movie"), always subtly readable.
+        TextView tag = Tv.text(this, Tv.Type.LABEL);
+        tag.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 10.5f);
+        tag.setText(isPlaying ? "Now Playing" : cardTag(p));
+        tag.setSingleLine(true);
+        tag.setEllipsize(TextUtils.TruncateAt.END);
+        tag.setAlpha(isPlaying ? 1f : 0.78f);
+        LinearLayout.LayoutParams tagAt = new LinearLayout.LayoutParams(dp(w), WRAP);
+        tagAt.leftMargin = dp(Tv.RING);
+        tagAt.topMargin = dp(Tv.CAPTION_GAP - Tv.RING);
+        column.addView(tag, tagAt);
+
+        // Line 2: full title, shown only when the card is focused.
+        TextView name = Tv.text(this, Tv.Type.CARD_TITLE);
+        name.setText(p.title);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
-        name.setAlpha(isPlaying ? 1f : 0f);
+        name.setAlpha(0f);
         LinearLayout.LayoutParams nameAt = new LinearLayout.LayoutParams(dp(w), WRAP);
         nameAt.leftMargin = dp(Tv.RING);
-        nameAt.topMargin = dp(Tv.CAPTION_GAP - Tv.RING);
+        nameAt.topMargin = dp(2);
         column.addView(name, nameAt);
 
-        ring.setContentDescription(isPlaying ? p.title + ", now playing" : p.title);
+        ring.setContentDescription(isPlaying ? p.title + ", now playing" : p.title + ", " + cardTag(p));
         ring.setOnFocusChangeListener((v, has) -> {
             Tiles.lift(ring, has);
             if (has && cards.indexOfChild(column) >= cards.getChildCount() - 3) appendUpNext();
             if (isPlaying) return;
+            tag.animate().alpha(has ? 1f : 0.78f).setDuration(Tv.QUICK).start();
             name.animate().alpha(has ? 1f : 0f).setDuration(Tv.QUICK).start();
         });
         ring.setOnClickListener(v -> {
@@ -1349,6 +1372,17 @@ public final class PickerActivity extends Activity {
         lp.rightMargin = dp(Tv.GAP - 2 * Tv.RING);
         column.setLayoutParams(lp);
         return column;
+    }
+
+    /** Quiet, compact source + kind label under each Up Next card: "Saved · Movie", "In Theatres", "Trending · Show". */
+    private String cardTag(Discovery.Pick p) {
+        String kindWord = p.isShow() ? "Show" : "Movie";
+        if (likeOf.containsKey(p.key)) return "Similar · " + kindWord;
+        if (source == Source.THEATRES || indexOf(theatres, p.key) >= 0) return "In Theatres";
+        if (source == Source.COMING || indexOf(coming, p.key) >= 0) return "Coming · " + kindWord;
+        if (inWatchLater(p)) return "Saved · " + kindWord;
+        if (indexOf(pool, p.key) >= 0 && indexOf(Discovery.cached(this), p.key) < 0) return "Popular · " + kindWord;
+        return "Trending · " + kindWord;
     }
 
     /** Plays a title from Up Next. One played earlier on another shelf joins this one, right after the current. */
@@ -1401,7 +1435,7 @@ public final class PickerActivity extends Activity {
 
     private void scheduleFullScreen() {
         main.removeCallbacks(goFullScreen);
-        if (resumed && !fullScreen && playing != null && playing.shown && !menu.isShowing())
+        if (idleFullScreen(this) && resumed && !fullScreen && playing != null && playing.shown && !menu.isShowing())
             main.postDelayed(goFullScreen, FULLSCREEN_MS);
     }
 

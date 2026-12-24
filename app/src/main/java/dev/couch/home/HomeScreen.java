@@ -686,6 +686,15 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
                 () -> settings.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS));
     }
 
+    @Override public boolean pickerFullScreen() { return PickerActivity.idleFullScreen(ctx); }
+
+    @Override public void togglePickerFullScreen() {
+        boolean next = !PickerActivity.idleFullScreen(ctx);
+        PickerActivity.setIdleFullScreen(ctx, next);
+        toast.flash(next ? "Trailers go full screen after 12s" : "Full-screen trailers off");
+        settings.refresh("Full-Screen Trailers");
+    }
+
     @Override
     public void restoreWatch() {
         HiddenWatch.clear(ctx);
