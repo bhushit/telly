@@ -57,6 +57,7 @@
         <!-- Telly Voice overlay: opened by the remote Mic button (WEB_SEARCH / ASSIST / TellyVoiceService) or adb. -->
         <activity
             android:name=".VoiceActivity"
+            android:taskAffinity="${applicationId}.voice"
             android:theme="@style/Theme.Couch.Voice"
             android:exported="true"
             android:launchMode="singleTop"

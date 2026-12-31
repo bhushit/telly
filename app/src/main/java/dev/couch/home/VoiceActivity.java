@@ -349,6 +349,14 @@ public final class VoiceActivity extends Activity {
         }
     }
 
+    /**
+     * The bar runs in a task of its own, so each Mic press starts it fresh over whatever is on screen. What it opens
+     * goes to Telly's own task (or the other app's).
+     */
+    @Override public void startActivity(Intent intent) {
+        super.startActivity(new Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
     private void dispatch(VoiceEngine.Call call) {
         JSONObject args = call.args;
         switch (call.name) {
