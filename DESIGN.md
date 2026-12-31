@@ -1,6 +1,6 @@
 # Telly design rules
 
-Telly is the launcher's name (formerly Couch Commander); the code and package still say `couch`. Its character and logo files are in [`design/telly/`](design/telly/README.md): use `telly.webp` for the mark, never draw a new one. Telly appears as the app icon, the TV banner, and beside the name in Settings, always without a shadow. The Telly Awards' wordmark is lettering only: Telly on the curtain didn't suit the mood (2026-12-06). Home carries no logo: it would be decoration with no job, and the hero art reads cleaner without it.
+Telly is the launcher's name (formerly Couch Commander); the code and package still say `couch`. Its face and logo files are in [`design/telly/`](design/telly/README.md): use them, never draw a new one. The flat face (black on white, no name) is the app icon, the TV banner, and the mark beside the name in Settings. The shiny red face (`FaceView`) appears only when Telly is alive: in the voice bar, and while a Reel loads. The Telly Awards' wordmark is lettering only: Telly on the curtain didn't suit the mood (2026-12-06). Home carries no logo: it would be decoration with no job, and the hero art reads cleaner without it.
 
 These rules keep every Telly screen at the polish of the Apple TV app. They were set on 2026-12-01 from [measurements of the Apple TV app](design/reference/README.md) on a 1080p TV, then checked on an onn 4K Pro. Each value is also a token in [`Tv.java`](app/src/main/java/dev/couch/home/Tv.java). Build new screens from those tokens. If a screen needs something new, add it to both places instead of inlining a number.
 
@@ -161,7 +161,7 @@ Two rows sit below Watch Later on Home (and also appear under *From* in Pick Ton
 
 ## Telly Voice
 
-Pressing the remote's Mic button from any app (via `TellyVoiceService`, registered as the TV's default Assistant) opens a translucent dark-glass bottom bar (`VoiceActivity`). It records 16 kHz mono audio from the remote mic, transcribes on-device with Cactus Compute's **Whistle** (16.9 MB), and routes the command using the mode chosen in **Settings → Home → Voice**:
+Pressing the remote's Mic button from any app (via `TellyVoiceService`, registered as the TV's default Assistant) opens a translucent dark-glass bottom bar (`VoiceActivity`). Telly's shiny face stands at the bar's left and rises above it (`Tv.VOICE_FACE_ROOM`, `VOICE_FACE_DROP`): it listens, moving with the live mic level and blinking when it's quiet; thinks while it transcribes, routes or fetches its models; smiles when it found something; and looks sorry when it didn't catch it. The words in the bar say the same thing. It records 16 kHz mono audio from the remote mic, transcribes on-device with Cactus Compute's **Whistle** (16.9 MB), and routes the command using the mode chosen in **Settings → Home → Voice**:
 
 - **Hybrid · Needle → Gemini** *(default)*: routes on-device via a warm **Needle 3** (35.3 MB) server with a cached `--tool-index` and fixed enum schemas, falling back to **Gemini Flash** when Needle's confidence is below 50% (if `GEMINI_API_KEY` is configured at build time).
 - **On-device · Whistle + Needle**: 100% offline.

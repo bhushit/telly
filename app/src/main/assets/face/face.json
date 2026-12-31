@@ -1,0 +1,23 @@
+{
+ "fps": 30,
+ "width": 300,
+ "height": 380,
+ "columns": 8,
+ "listen": {
+  "frames": 27,
+  "levels": 20,
+  "blink": 7
+ },
+ "think_in": {
+  "frames": 22
+ },
+ "think": {
+  "frames": 44
+ },
+ "found": {
+  "frames": 39
+ },
+ "missed": {
+  "frames": 30
+ }
+}

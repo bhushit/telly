@@ -15,6 +15,12 @@ android {
         buildConfigField 'String', 'MDBLIST_KEY', groovy.json.JsonOutput.toJson(System.getenv('TELLY_MDBLIST_API_KEY') ?: '')
         buildConfigField 'String', 'GEMINI_KEY', groovy.json.JsonOutput.toJson(System.getenv('TELLY_GEMINI_API_KEY') ?: System.getenv('GEMINI_API_KEY') ?: '')
         applicationId 'dev.couch.home'
+        // TELLY_TRYOUT: build a second copy beside the everyday one, to try a change on the TV without replacing it.
+        // Its app id gets the suffix (TELLY_TRYOUT=face gives dev.couch.home.face), it's named "Telly try-out", and
+        // it doesn't answer the system's voice-search intents, so the remote's mic keeps going to the everyday Telly.
+        def tryout = System.getenv('TELLY_TRYOUT')
+        if (tryout) applicationIdSuffix '.' + tryout
+        manifestPlaceholders = [appLabel: tryout ? 'Telly try-out' : '@string/app_name', answersVoiceSearch: tryout ? 'false' : 'true']
         // Android 8 and later. Developed on Google TV 14 (onn 4K Pro).
         minSdk 26
         targetSdk 34

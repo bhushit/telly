@@ -1,21 +1,33 @@
 # Telly
 
-Telly is the launcher's name and character: a small retro TV in glossy, see-through teal plastic, in the style of late-1990s Y2K electronics, with a pixel smile that glows on its screen. It replaced the project's first name, Couch Commander, and its coral couch mark on 2026-12-05. The style was inspired by the Y2K icon set on agentcard.com; Telly was described in words, not copied from that art.
+Telly's face: the two l's of "telly" are its eyes, with white catchlights, and a smile sits below. The drawing never changes: always this shape, this far apart. Approved by the owner on 2026-12-31 (9 out of 10). It replaced the retro TV character (now in `archive/retro-tv/`). The lettering starts from Sniglet, an open-licence font (SIL OFL 1.1).
+
+It comes two ways:
+
+- **Flat.** The black face on white, with no name. This is the app icon and the TV tile, and the mark beside the name in Settings.
+- **Shiny.** Moulded red plastic that moves. Only when Telly is alive: you're talking to it, or something really is loading. Red ("cherry", `#ff3a1c` with deep `#d81406`) is the only colour in use; no colour setting.
+
+Telly stays off the home screen, the film artwork, the paintings and the Search tile, and there's no start-up animation.
 
 ## Files
 
 | File | What it is | Used for |
 |---|---|---|
-| `telly-master.png` | The chosen render (archive `front-3-straight`), cut out on transparent, 852 px square, no shadow | Source for every raster below |
-| `telly-flat.svg` | Flat colour drawing of the same character on a 64-unit grid | Small sizes, the web, anywhere a 3D render doesn't fit |
-| `telly-mono.svg` | One-colour version, screen and dials cut out | Themed icons, single-colour use |
-| `app/src/main/res/drawable-nodpi/telly.webp` | 384 px from the master | Home's corner mark, Settings, the app icon |
-| `app/src/main/res/drawable-nodpi/banner.webp` | 640 × 360 TV banner: Telly and the name on Telly ink (`#172E36`) | Android TV's app rows and settings |
-| `app/src/main/res/drawable/telly_icon.xml` | Adaptive icon: the render on ink, `telly_mono.xml` for themed icons | The app icon |
+| `telly-face.svg` | The flat face, viewBox `1270 -770 764 1090` | Source for every flat use below |
+| `telly-shiny.webp` | One frame of the shiny face, listening | Docs and previews |
+| `app/src/main/res/drawable/telly_face.xml` | The flat face as a vector | App icon foreground, Settings |
+| `app/src/main/res/drawable/telly_mono.xml` | The face in one colour, catchlights cut out | Themed (monochrome) icons |
+| `app/src/main/res/drawable/telly_icon.xml` | Adaptive icon: the face on white | The app icon |
+| `app/src/main/res/drawable-nodpi/banner.webp` | 640 × 360 TV banner: the face on white, 72% of the height | Android TV's app rows |
+| `app/src/main/assets/face/` | The shiny face as frame sheets, one per pose | The voice bar and the Reel loading screen (`FaceView`) |
 
-`make_assets.py` rebuilds all three rasters from any render in the archive (`python3 -P -E design/telly/make_assets.py archive/front-3-straight.png`, from `couch/`). Renders on a grey studio floor carry its shadow and reflections into the plastic, so cut-outs are made from versions redrawn on pure white with no floor (ask for that in the edit). Telly is shown without a shadow.
+## Making them
+
+The shiny face is drawn live in 3D (three.js) in the brand study, outside this repo. Live drawing was too slow on the onn 4K Pro (about 47 fps with drops to 30, and 2.7 s before the first frame), so [`tools/face`](../../tools/face/README.md) renders it into frames ahead of time, and draws the banner from `telly-face.svg`.
 
 ## Archive
+
+`archive/retro-tv/` holds the previous character, a small retro TV in see-through teal plastic, with its render, flat drawings and `make_assets.py`. `archive/couch/` holds the mark before that. The generations below are of the retro TV.
 
 `archive/` holds every generation with the exact request that made it, so any of them can be remade or varied. All were generated on 2026-12-05 through BlockRun and Orthogonal, paid per image over [x402](https://www.x402.org) with the Circle CLI.
 

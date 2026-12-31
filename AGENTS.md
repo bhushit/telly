@@ -9,7 +9,7 @@ The commands below address the TV through `$TV`, its adb address (for example `e
 - Read [`DESIGN.md`](DESIGN.md). It holds the type ladder, the hero order, the layout grid and the focus rules, all modelled on the Apple TV app.
 - Build views from the tokens in [`Tv.java`](app/src/main/java/dev/couch/home/Tv.java): `Tv.text(ctx, Tv.Type.X)`, `Tv.INSET`, `Tv.GAP`, `Tv.faceWidth`, `Tv.buttonSurface`. Don't inline a font size, colour, margin or focus style. If a value is missing, add it to `Tv.java` and `DESIGN.md` together.
 - When in doubt, do what the Apple TV app does. Measurements of the Apple screens we borrow from, and screenshots of ours, are in [`design/reference/`](design/reference/README.md).
-- Telly's character and logo files are in [`design/telly/`](design/telly/README.md). Use them; never draw a new mark.
+- Telly's face and logo files are in [`design/telly/`](design/telly/README.md). Use them; never draw a new mark.
 
 ## Ideas
 

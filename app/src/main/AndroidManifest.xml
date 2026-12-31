@@ -43,7 +43,7 @@
         android:allowBackup="false"
         android:banner="@drawable/banner"
         android:icon="@drawable/telly_icon"
-        android:label="@string/app_name"
+        android:label="${appLabel}"
         android:theme="@style/Theme.Couch">
 
         <activity android:name=".TrailerActivity" android:theme="@style/Theme.Couch.Trailer" android:exported="false" />
@@ -60,14 +60,20 @@
             android:theme="@style/Theme.Couch.Voice"
             android:exported="true"
             android:launchMode="singleTop"
-            android:excludeFromRecents="true">
+            android:excludeFromRecents="true" />
+        <!-- The voice-search intents, on an alias so a try-out build (TELLY_TRYOUT) can leave them to the everyday app. -->
+        <activity-alias
+            android:name=".VoiceSearch"
+            android:targetActivity=".VoiceActivity"
+            android:enabled="${answersVoiceSearch}"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.speech.action.WEB_SEARCH" />
                 <action android:name="android.intent.action.ASSIST" />
                 <action android:name="android.intent.action.VOICE_ASSIST" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-        </activity>
+        </activity-alias>
         <activity
             android:name=".HomeActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout"

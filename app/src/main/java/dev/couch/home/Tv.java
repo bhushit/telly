@@ -51,6 +51,10 @@ final class Tv {
     /** Pick Tonight: the trailer box's width (16:9), and the text column beside it. */
     static final int PREVIEW = 496, PREVIEW_COPY = 320;
     /** A side sheet listing a card's items, such as Watch History's viewings of one show. */
+    /** The app icon's ground: Telly's flat face is black on white. */
+    static final int TELLY_ICON_FILL = 0xFFFFFFFF;
+    /** Telly Voice: room in the bar for Telly's face, and how far the face's frame reaches below the bar. */
+    static final int VOICE_FACE_ROOM = 92, VOICE_FACE_DROP = 24;
     /** Test mode's banner: a dark pill and a small red dot (see TestMode). */
     static final int TESTING_FILL = 0xB3000000, TESTING_DOT = 0xFFE5484D;
     static final int SHEET = 380;
