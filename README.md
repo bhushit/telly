@@ -10,7 +10,7 @@
   A home screen for Android TV and Google TV that gets you to something worth watching, wherever it streams, and puts the rest of the screen to good use.
 </p>
 
-![Telly's Home: a full-screen title from this week's picks, with Watch, Trailer and Save, above the row of apps](docs/screenshots/home.jpg)
+![Telly's Home: a full-screen title from this week's picks, with Watch and Save, above the row of apps](docs/screenshots/home.jpg)
 
 The TV is the biggest screen in most homes, and its home screen gets the least care. The one it ships with is built to sell: sponsored rows, apps you never asked for, and every service nudging you toward its own shows. Finding something to watch takes longer than it should.
 
@@ -47,7 +47,7 @@ Watching is only part of what a screen this size can do. Telly is meant to grow 
 |---|---|
 | ![Search for "dune": an alphabetical keyboard on the left, poster results on the right, the focused poster captioned "Dune: Prophecy · HBO Max"](docs/screenshots/search.jpg) | ![The Apps page: On Home in Home's order, then More Apps ending with Get More Apps](docs/screenshots/apps.jpg) |
 | **Ambient** | **Settings** |
-| ![The ambient screen: a full-screen painting from The Met, with its title, the time and the weather](docs/screenshots/ambient.jpg) | ![Settings: Telly on the left, grouped rows on the right](docs/screenshots/settings.jpg) |
+| ![The ambient screen: a full-screen painting from The Met, with its title, the time and the weather](docs/screenshots/ambient.jpg) | ![Settings: Telly's face on the left, grouped rows on the right, including Voice and Full-Screen Trailers](docs/screenshots/settings.jpg) |
 
 ## Set it up
 

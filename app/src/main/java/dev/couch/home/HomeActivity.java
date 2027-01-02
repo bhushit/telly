@@ -378,12 +378,28 @@ public final class HomeActivity extends Activity implements HomeScreen.Host {
             return true;
         }
         userMoved = true;
+        if (event.getAction() == KeyEvent.ACTION_DOWN && isNavigationKey(event.getKeyCode()) && screen.recoverFocus())
+            return true;
         if (screen.handleKey(event)) return true;
         boolean handled = super.dispatchKeyEvent(event);
         if (BuildConfig.DEBUG && event.getAction() == KeyEvent.ACTION_UP) {
             Log.d(TAG, "key " + KeyEvent.keyCodeToString(event.getKeyCode()) + " -> " + screen.focusName());
         }
         return handled;
+    }
+
+    private static boolean isNavigationKey(int code) {
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_ENTER:
+                return true;
+            default:
+                return false;
+        }
     }
 
     @Override public void onBackPressed() {

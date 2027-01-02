@@ -216,7 +216,13 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
      */
     private void transition(ViewGroup from, ViewGroup to, boolean deeper) {
         for (ViewGroup v : new ViewGroup[] {cinema, appsPage, settings, search})
-            if (v != from && v != to) v.setVisibility(View.GONE);
+            if (v != from && v != to) {
+                v.setVisibility(View.GONE);
+                v.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            }
+        // The page we leave blocks focus while it fades and unblocks when the fade ends. A quick Back cancels that
+        // fade, so the page coming in must unblock itself here, or it stays deaf to the remote.
+        to.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
         if (from == to || !Tv.motion() || !root.isAttachedToWindow()) {
             from.setVisibility(from == to ? View.VISIBLE : View.GONE);
             to.setVisibility(View.VISIBLE);
@@ -395,6 +401,19 @@ final class HomeScreen implements HomeApps.Listener, SettingsPage.State, SearchP
         Intent intent = WatchNextRepo.launchIntent(ctx, item);
         if (intent != null) host.start(intent);
         else toast.flash(ctx.getString(R.string.cannot_play));
+    }
+
+    /**
+     * Safety net for a remote press that would go nowhere: with no menu open and nothing focused, the page is
+     * unblocked and focus goes back to its first thing. Returns whether it had to.
+     */
+    boolean recoverFocus() {
+        if (menu.isShowing() || moving != null || root.findFocus() != null) return false;
+        ViewGroup current = currentPage();
+        current.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        focusFirst();
+        android.util.Log.w("CouchHome", "Focus was lost on " + page + "; put it back");
+        return true;
     }
 
     /** Puts the remote on the first thing worth pressing on the current page. */
