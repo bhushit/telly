@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/screenshots/banner.png" alt="Telly's face: two tall black eyes, made from the l's of telly, above a smile" width="560">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/telly-word-dark.svg">
+    <img src="docs/screenshots/telly-word-light.svg" alt="telly. The two l's are eyes, which look around and blink, with a smile below." width="560">
+  </picture>
 </p>
 
 <p align="center">

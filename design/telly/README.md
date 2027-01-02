@@ -4,7 +4,7 @@ Telly's face: the two l's of "telly" are its eyes, with white catchlights, and a
 
 It comes two ways:
 
-- **Flat.** The black face on white, with no name. This is the app icon and the TV tile, and the mark beside the name in Settings.
+- **Flat.** The black face on white, with no name. This is the app icon and the TV tile, and the mark beside the name in Settings. Where there's room for the name, the flat word: the same eyes and smile with the t, e and y around them (the README's banner, chosen by the owner on 2027-01-02).
 - **Shiny.** Moulded red plastic that moves. Only when Telly is alive: you're talking to it, or something really is loading. Red ("cherry", `#ff3a1c` with deep `#d81406`) is the only colour in use; no colour setting.
 
 Telly stays off the home screen, the film artwork, the paintings and the Search tile, and there's no start-up animation.
@@ -14,6 +14,8 @@ Telly stays off the home screen, the film artwork, the paintings and the Search 
 | File | What it is | Used for |
 |---|---|---|
 | `telly-face.svg` | The flat face, viewBox `1270 -770 764 1090` | Source for every flat use below |
+| `telly-word.svg` | The flat word, black, viewBox `-96 -835 2920 1240`; the eyes and smile are exactly `telly-face.svg`'s | Anywhere the name is written as the mark |
+| `docs/screenshots/telly-word-light.svg`, `-dark.svg` | The flat word, black or off-white (`#f4f2ec`), eyes looking around and blinking in a 7 s CSS loop (still when motion is reduced) | The README banner, for GitHub's light and dark themes |
 | `telly-shiny.webp` | One frame of the shiny face, listening | Docs and previews |
 | `app/src/main/res/drawable/telly_face.xml` | The flat face as a vector | App icon foreground, Settings |
 | `app/src/main/res/drawable/telly_mono.xml` | The face in one colour, catchlights cut out | Themed (monochrome) icons |
