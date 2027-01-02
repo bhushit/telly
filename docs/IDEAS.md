@@ -170,8 +170,8 @@ Two people deciding what to watch, in under two minutes. The old screen (picks, 
 - **Actions:** save, not interested, open in its app, more like this. Saves and skips feed Personal picks.
 - **Needs:** a bigger pool than today's trending edition (about 18 titles); TMDB discover by type and genre, filtered to our services, can supply it. Preload the next trailer so there is no 3-second gap.
 
-### Telly Voice (remote mic button + Whistle / Needle 3 / Gemini)
-Raised 2026-12-24. Override the onn 4K Pro remote's Mic/Assistant button so pressing it from anywhere opens Telly's voice listener instead of Google Assistant.
+### ~~Telly Voice (remote mic button + Whistle / Needle 3 / Gemini)~~ (built 2026-12-24)
+Built as `VoiceActivity` and `VoiceEngine`; how it looks and behaves is in DESIGN.md, "Telly Voice". The research below is kept because it explains the choices. Raised 2026-12-24. Override the onn 4K Pro remote's Mic/Assistant button so pressing it from anywhere opens Telly's voice listener instead of Google Assistant.
 - **Hardware & OS verified (2026-12-24):** onn 4K Pro runs 32-bit Android 14 userland (`armeabi-v7a`, 2.8 GB RAM, 22 GB free). It uses Android's standard `android.app.role.ASSISTANT` + `voice_interaction_service` (currently `com.google.android.katniss`), so Telly can register a `VoiceInteractionService` and take over the Mic button via one-time `adb` setup without breaking Volume hold-to-repeat.
 - **Cactus Compute on-device benchmarked on the TV (2026-12-24, `releases/4.2.2/android-armv7`):**
   - **Whistle (16.9 MB STT):** 346–608 ms cold (83–137 ms TTFT, ~39 tok/s), clean on TV commands and phonetic on Indian titles (supports `--audio-keywords`).

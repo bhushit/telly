@@ -29,12 +29,15 @@ Watching is only part of what a screen this size can do. Telly is meant to grow 
 
 ## What it does
 
-- **A hero of this week's picks.** Trending movies and series from [TMDB](https://www.themoviedb.org), filtered to the streaming services you actually have, with title logos, ratings and timely badges like "New Episode Friday". **Watch** opens the title in its app. **Trailer** plays it in Pick Tonight with New & Popular up next. **Save** adds the title to Watch Later.
+- **A hero of this week's picks.** Trending movies and series from [TMDB](https://www.themoviedb.org), filtered to the streaming services you actually have, with title logos, ratings and timely badges like "New Episode Friday". **Watch** opens the title in its app, and **Save** adds it to Watch Later. Select the title itself to see its trailer in Pick Tonight.
+- **Pick Tonight.** Trailers play one after another, like the reel a streaming app shows when something ends, but filled from what you choose: Watch Later, New & Popular, In Theatres or Coming Soon, narrowed to movies or shows and by genre. Save a title, skip it, or shuffle what's up next. Trailers can fill the screen when you leave the remote alone (off by default).
+- **In Theatres and Coming Soon.** Two rows on Home, refreshed daily from TMDB: what's playing in US cinemas, and what's on the way, starting with new seasons and episodes of shows you follow, then upcoming films ranked toward what you like.
 - **Continue Watching** from the apps that publish it (Android's Watch Next), most recently watched first. Hold OK on a card to resume it or remove it from Home.
 - **Watch Later** for titles you've saved, plus films and series identified from YouTube clips or sent by Muse from your Instagram saves. A Mac at home checks the titles and where they stream ([`tools/clips`](tools/clips/README.md)).
 - **Search** across services, in the Apple TV app's layout: an alphabetical keyboard, voice typing, live results split into *On Your Apps* and *Not on Your Apps*, and people with their best-known titles.
 - **Your apps, your way.** An Apps page with everything installed. Hold OK on any app to add it to Home, remove it or move it in place.
-- **The TV as a painting.** After a few minutes idle, Telly fills the screen with a work from The Met's open-access collection, slowly panning across it, with the time and weather shown for the first few seconds.
+- **The TV as a painting.** After a few minutes idle, Telly fills the screen with a work from The Met's open-access collection, with the time and the weather (in °F and °C) shown for the first few seconds.
+- **Telly Voice** (new, optional). Press the remote's Mic button from any app and say what you want: "open Netflix", "find Dune", "comedy trailers from Watch Later". Your speech becomes text on the TV with Cactus Compute's small Whistle model. Settings → Home → Voice chooses who works out the command: Needle 3, also on the TV; Gemini; or Needle 3 with Gemini's help when it isn't sure (the default, and Gemini needs your own key). Making the Mic button open Telly is a one-time setup step; Settings → TV → Voice Button shows whether it's on.
 - **Telly as Home, without breaking Google TV.** The Home button opens Telly, while Google's launcher stays installed underneath, so voice search and the remote's app buttons keep working.
 
 | Search | Apps |

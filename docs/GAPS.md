@@ -13,7 +13,7 @@ When we build one, move its notes to [`IDEAS.md`](IDEAS.md) or the code and mark
 | Gap | Who has it | Telly today | Call |
 |---|---|---|---|
 | **The Home button opens Telly** | Every launcher that is Home; Projectivy's "override" | **Done (2026-12-01):** `HomeRedirect` replaces Google TV's home screen with Telly whenever it comes up, with no key filtering. `launcherx` stays enabled, so voice search still works. | — |
-| **Voice search and the mic** | Google TV, Apple TV (Siri) | **Done (2026-12-01)** for our own Search: its mic key uses Google's voice typing. Still open: the remote's mic button opens Google Assistant, not our Search. If we disable `launcherx`, Assistant's results break on the onn. | **Later**, with the Home button |
+| **Voice search and the mic** | Google TV, Apple TV (Siri) | **Done (2026-12-01)** for our own Search: its mic key uses Google's voice typing. **Built (2026-12-24):** the remote's mic button can open Telly Voice instead of Google Assistant, once Telly is set as the TV's assistant (`TellyVoiceService`; DESIGN.md, "Telly Voice"). `launcherx` stays enabled. | — |
 | **Quick settings from the remote** (the gear button: picture, sound, sleep, inputs, Bluetooth) | Google TV panel, tvOS Control Center | Settings has rows that open the system screens. On the onn, the gear stops working if `launcherx` is disabled. | **Later** |
 | Notifications panel | Google TV | None | **Skip** |
 | Profiles, kids profiles, parental controls | Google TV, Apple TV (profile picker on wake), Projectivy (time limits) | One household view | **Skip** unless the household changes |
