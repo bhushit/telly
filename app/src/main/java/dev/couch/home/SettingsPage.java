@@ -84,8 +84,15 @@ final class SettingsPage extends FrameLayout {
         LinearLayout brand = new LinearLayout(ctx);
         brand.setOrientation(LinearLayout.VERTICAL);
         brand.setGravity(Gravity.CENTER);
+        // The app icon: Telly's flat face, black on white.
         ImageView mark = new ImageView(ctx);
-        mark.setImageResource(R.drawable.telly);
+        mark.setImageResource(R.drawable.telly_face);
+        android.graphics.drawable.GradientDrawable tile = new android.graphics.drawable.GradientDrawable();
+        tile.setColor(Tv.TELLY_ICON_FILL);
+        tile.setCornerRadius(Tv.dp(ctx, 136) * .225f);
+        mark.setBackground(tile);
+        int pad = Tv.dp(ctx, 136) * 22 / 100;
+        mark.setPadding(pad, pad, pad, pad);
         brand.addView(mark, new LinearLayout.LayoutParams(Tv.dp(ctx, 136), Tv.dp(ctx, 136)));
         TextView name = Tv.text(ctx, Tv.Type.HEADER);
         name.setText("Telly");

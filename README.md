@@ -95,6 +95,8 @@ TELLY_GEMINI_API_KEY=...                                # optional: Gemini help 
 
 For review scores, get a free personal [MDBList API key](https://mdblist.com/preferences/#api) and rebuild. Telly looks up the movie or show you're viewing in Pick Tonight or the Watch History quick look. It keeps scores on the TV and refreshes them when you revisit a title after 10 days.
 
+To try a change on the TV without replacing the Telly you use every day, build with `TELLY_TRYOUT=face` (any short word). That installs a second app, "Telly try-out", with the app id `dev.couch.home.face`. It leaves the system's voice-search intents to the everyday app; to try its voice bar from the remote, make it the Assistant (`adb shell cmd role add-role-holder android.app.role.ASSISTANT dev.couch.home.face`, and back with `dev.couch.home`). Test mode is per app, so turn it on in the try-out too (`-n dev.couch.home.face/dev.couch.home.DumpReceiver`).
+
 For a personal build with official rating marks, set `TELLY_SCORE_MARKS_DIR` to a dedicated asset directory. Put `imdb.png`, `popcorn-hot.png`, and `popcorn-stale.png` in its `score_marks/` subdirectory. See [NOTICE.md](NOTICE.md) for the artwork sources.
 
 Build, connect to the TV and install:
@@ -140,7 +142,7 @@ When you're done, `adb disconnect` and turn debugging off on the TV.
 app/                 the launcher (Java, no XML layouts, no dependencies)
 tools/clips/         a job for a Mac at home: saved YouTube and Instagram clips → Watch Later feed
 tools/met/           builds the bundled set of paintings for the ambient screen
-design/telly/        Telly's character art, how it was made, and the scripts that cut it out
+design/telly/        Telly's face, flat and shiny, and the earlier characters
 design/reference/    measurements of the Apple TV app screens Telly borrows from
 docs/                ideas, gaps against other launchers, early notes, screenshots
 DESIGN.md            the design rules: type ladder, layout grid, focus and motion

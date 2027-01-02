@@ -4,7 +4,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.drawable.GradientDrawable;
 import android.media.AudioFormat;
 import android.media.AudioRecord;
 import android.media.MediaRecorder;
@@ -17,7 +16,6 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -31,8 +29,9 @@ import java.util.concurrent.Executors;
 
 /**
  * Translucent voice overlay opened by the remote's Mic button (WEB_SEARCH / ASSIST / TellyVoiceService).
- * Shows a live 5-bar audio level meter while listening, displays the transcript as soon as Whistle finishes,
- * then shows the routed action + engine/latency badge clearly before launching.
+ * Telly's shiny face ({@link FaceView}) sits at the bar's left and shows what it's doing: listening (moving with the
+ * live mic level), thinking, found it, or didn't catch it. The transcript shows as soon as Whistle finishes, then the
+ * routed action + engine/latency badge clearly before launching.
  */
 public final class VoiceActivity extends Activity {
     private static final String TAG = "CouchVoice";
@@ -45,12 +44,8 @@ public final class VoiceActivity extends Activity {
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private volatile boolean stopRecording, cancelled;
 
-    private FrameLayout micRing;
-    private GradientDrawable micRingBg;
-    private ImageView micIcon;
-    private View[] meterBars;
+    private FaceView face;
     private TextView primary, secondary, badge;
-    private android.animation.ObjectAnimator pulse;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -75,39 +70,11 @@ public final class VoiceActivity extends Activity {
         int hPad = Tv.dp(this, 20), vPad = Tv.dp(this, 16);
         bar.setPadding(hPad, vPad, hPad, vPad);
 
-        // Circular mic badge: glows red while actively listening, neutral glass while thinking/done.
-        micRing = new FrameLayout(this);
-        micRingBg = new GradientDrawable();
-        micRingBg.setShape(GradientDrawable.OVAL);
-        micRingBg.setColor(Tv.TESTING_DOT);
-        micRing.setBackground(micRingBg);
-        micIcon = new ImageView(this);
-        micIcon.setImageResource(R.drawable.ic_mic);
-        micIcon.setImageTintList(android.content.res.ColorStateList.valueOf(0xFFFFFFFF));
-        micRing.addView(micIcon, new FrameLayout.LayoutParams(Tv.dp(this, 18), Tv.dp(this, 18), Gravity.CENTER));
-        LinearLayout.LayoutParams ringAt = new LinearLayout.LayoutParams(Tv.dp(this, 38), Tv.dp(this, 38));
-        ringAt.rightMargin = Tv.dp(this, 14);
-        bar.addView(micRing, ringAt);
-
-        // Live 5-bar audio level meter (bounces in real time with mic input).
-        LinearLayout meter = new LinearLayout(this);
-        meter.setOrientation(LinearLayout.HORIZONTAL);
-        meter.setGravity(Gravity.CENTER_VERTICAL);
-        meterBars = new View[5];
-        for (int i = 0; i < meterBars.length; i++) {
-            View b = new View(this);
-            GradientDrawable bg = new GradientDrawable();
-            bg.setColor(0xE6FFFFFF);
-            bg.setCornerRadius(Tv.dp(this, 2));
-            b.setBackground(bg);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Tv.dp(this, 3), Tv.dp(this, 6));
-            if (i > 0) lp.leftMargin = Tv.dp(this, 3);
-            meter.addView(b, lp);
-            meterBars[i] = b;
-        }
-        LinearLayout.LayoutParams meterAt = new LinearLayout.LayoutParams(-2, Tv.dp(this, 26));
-        meterAt.rightMargin = Tv.dp(this, 14);
-        bar.addView(meter, meterAt);
+        // Room at the left for Telly's face, which stands in front of the bar and rises above it.
+        View faceSpace = new View(this);
+        LinearLayout.LayoutParams spaceAt = new LinearLayout.LayoutParams(Tv.dp(this, Tv.VOICE_FACE_ROOM), 1);
+        spaceAt.rightMargin = Tv.dp(this, 14);
+        bar.addView(faceSpace, spaceAt);
 
         // Two-line text stack: spoken transcript on top, status/action underneath.
         LinearLayout textCol = new LinearLayout(this);
@@ -138,6 +105,15 @@ public final class VoiceActivity extends Activity {
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         barAt.bottomMargin = Tv.dp(this, Tv.SAFE_BOTTOM + 12);
         root.addView(bar, barAt);
+
+        face = new FaceView(this);
+        int faceW = Tv.dp(this, face.frameWidth() / 2), faceH = Tv.dp(this, face.frameHeight() / 2);
+        root.addView(face, new FrameLayout.LayoutParams(faceW, faceH, Gravity.TOP | Gravity.LEFT));
+        // Centre the face on its space, its feet a little below the bar's bottom edge so the smile sits in the bar.
+        faceSpace.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            face.setTranslationX(bar.getLeft() + (l + r) / 2f - faceW / 2f);
+            face.setTranslationY(bar.getBottom() + Tv.dp(this, Tv.VOICE_FACE_DROP) - faceH);
+        });
         setContentView(root);
     }
 
@@ -169,43 +145,8 @@ public final class VoiceActivity extends Activity {
         }
     }
 
-    private void setListeningVisual(boolean listening) {
-        micRingBg.setColor(listening ? Tv.TESTING_DOT : Tv.CHOSEN);
-        if (listening) {
-            startPulse();
-        } else {
-            stopPulse();
-            setMeterLevel(0f);
-        }
-    }
-
     private void setMeterLevel(float norm) {
-        if (meterBars == null) return;
-        float[] shape = {0.45f, 0.8f, 1.0f, 0.8f, 0.45f};
-        for (int i = 0; i < meterBars.length; i++) {
-            int hDp = Math.round(5 + 19 * norm * shape[i]);
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) meterBars[i].getLayoutParams();
-            if (lp.height != Tv.dp(this, hDp)) {
-                lp.height = Tv.dp(this, hDp);
-                meterBars[i].setLayoutParams(lp);
-            }
-        }
-    }
-
-    private void startPulse() {
-        stopPulse();
-        if (!Tv.motion()) return;
-        pulse = android.animation.ObjectAnimator.ofFloat(micRing, "alpha", 0.55f, 1f);
-        pulse.setDuration(480);
-        pulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
-        pulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        pulse.start();
-    }
-
-    private void stopPulse() {
-        if (pulse != null) pulse.cancel();
-        pulse = null;
-        if (micRing != null) micRing.setAlpha(1f);
+        face.setLevel(norm);
     }
 
     private void startListening() {
@@ -213,11 +154,12 @@ public final class VoiceActivity extends Activity {
         primary.setText("Listening — speak now");
         secondary.setText("Press Select when done · Back to cancel");
         badge.setText(mode.label);
-        setListeningVisual(true);
+        face.listen();
         io.execute(() -> {
             try {
                 if (!VoiceEngine.modelsReady(this, mode)) {
                     VoiceEngine.ensureModels(this, mode, msg -> main.post(() -> {
+                        face.think();
                         primary.setText(msg);
                         secondary.setText("First-time setup");
                     }));
@@ -231,7 +173,7 @@ public final class VoiceActivity extends Activity {
                 main.post(() -> {
                     primary.setText("Listening — speak now");
                     secondary.setText("Press Select when done · Back to cancel");
-                    setListeningVisual(true);
+                    face.listen();
                 });
                 File wav = recordAudio();
                 if (cancelled || wav == null) {
@@ -239,7 +181,7 @@ public final class VoiceActivity extends Activity {
                     return;
                 }
                 main.post(() -> {
-                    setListeningVisual(false);
+                    face.think();
                     primary.setText("Transcribing…");
                     secondary.setText("Whistle on-device");
                 });
@@ -266,7 +208,7 @@ public final class VoiceActivity extends Activity {
 
     private void runWavFile(File wav) {
         VoiceEngine.Mode mode = VoiceEngine.mode(this);
-        setListeningVisual(false);
+        face.think();
         primary.setText("Transcribing…");
         secondary.setText("Whistle on-device");
         badge.setText(mode.label);
@@ -292,7 +234,7 @@ public final class VoiceActivity extends Activity {
 
     private void runPromptOnly(String prompt) {
         VoiceEngine.Mode mode = VoiceEngine.mode(this);
-        setListeningVisual(false);
+        face.think();
         primary.setText("“" + prompt + "”");
         secondary.setText("Routing command…");
         badge.setText(mode.label);
@@ -368,12 +310,12 @@ public final class VoiceActivity extends Activity {
     }
 
     private void finishWith(VoiceEngine.Result res) {
-        setListeningVisual(false);
         badge.setText(res.badge());
         if (res.call == null) {
             showError("Didn't catch that");
             return;
         }
+        face.found();
         primary.setText("“" + res.transcript + "”");
         secondary.setText(describeAction(res.call));
         Log.i(TAG, "Result: " + res.transcript + " -> " + res.call.name + " " + res.call.args
@@ -405,6 +347,14 @@ public final class VoiceActivity extends Activity {
             default:
                 return "Searching “" + a.optString("query", "") + "”";
         }
+    }
+
+    /**
+     * The bar runs in a task of its own, so each Mic press starts it fresh over whatever is on screen. What it opens
+     * goes to Telly's own task (or the other app's).
+     */
+    @Override public void startActivity(Intent intent) {
+        super.startActivity(new Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private void dispatch(VoiceEngine.Call call) {
@@ -459,7 +409,7 @@ public final class VoiceActivity extends Activity {
     }
 
     private void showError(String msg) {
-        setListeningVisual(false);
+        face.missed();
         primary.setText(msg);
         secondary.setText("");
         main.postDelayed(this::finish, 1800);
@@ -485,7 +435,6 @@ public final class VoiceActivity extends Activity {
     @Override protected void onDestroy() {
         cancelled = true;
         stopRecording = true;
-        stopPulse();
         io.shutdownNow();
         super.onDestroy();
     }

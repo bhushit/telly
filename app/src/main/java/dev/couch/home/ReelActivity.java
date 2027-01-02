@@ -35,6 +35,8 @@ public final class ReelActivity extends Activity {
 
     private FrameLayout root;
     private TextView loading;
+    /** Telly thinking above the words while the Reel really is loading. */
+    private FaceView loadingFace;
     private WebView player;
     private String permalink, embedPath;
     private long deadline;
@@ -94,6 +96,12 @@ public final class ReelActivity extends Activity {
         loading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         root.addView(loading, new FrameLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
                 Gravity.CENTER));
+        loadingFace = new FaceView(this);
+        loadingFace.think();
+        int faceW = Tv.dp(this, loadingFace.frameWidth() / 2), faceH = Tv.dp(this, loadingFace.frameHeight() / 2);
+        FrameLayout.LayoutParams faceAt = new FrameLayout.LayoutParams(faceW, faceH, Gravity.CENTER);
+        root.addView(loadingFace, faceAt);
+        loadingFace.setTranslationY(-faceH / 2f - Tv.dp(this, Tv.GAP));
         root.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (player == null) return;
             int height = Math.max(1, root.getHeight() - 2 * Tv.dp(this, Tv.GAP));
@@ -117,6 +125,7 @@ public final class ReelActivity extends Activity {
             if ("true".equals(result)) {
                 ready = true;
                 Tv.leave(loading, Tv.QUICK);
+                Tv.leave(loadingFace, Tv.QUICK);
                 if (Tv.motion()) player.animate().alpha(1f).setDuration(Tv.STANDARD).start();
                 else player.setAlpha(1f);
             } else if (SystemClock.uptimeMillis() < deadline) {
@@ -129,6 +138,7 @@ public final class ReelActivity extends Activity {
         if (player == null || isFinishing()) return;
         disposePlayer();
         loading.setVisibility(View.GONE);
+        loadingFace.setVisibility(View.GONE);
         LinearLayout handoff = new LinearLayout(this);
         handoff.setGravity(Gravity.CENTER);
         handoff.setOrientation(LinearLayout.VERTICAL);

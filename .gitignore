@@ -8,3 +8,4 @@ local.properties
 tools/clips/feed/
 __pycache__/
 *.pyc
+tools/face/node_modules
