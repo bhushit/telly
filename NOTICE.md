@@ -9,6 +9,12 @@ Telly's own code, documentation and Telly character art are under the [MIT licen
 - **MDBList.** [MDBList](https://mdblist.com) supplies IMDb user ratings and Rotten Tomatoes audience scores for the optional review score feature, which uses your personal API key.
 - **Open-Meteo.** Local weather on the ambient screen comes from [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
 - **YouTube.** Trailers play in YouTube's embedded player, unmodified, under YouTube's terms.
+- **Google Gemini.** If you build Telly with your own Gemini API key, Telly Voice sends the words it heard and the list of commands to the [Gemini API](https://ai.google.dev/gemini-api/terms) to pick a command, under Google's terms. Without a key, nothing is sent.
+
+## Software and models
+
+- **Cactus** by [Cactus Compute](https://github.com/cactus-compute/cactus), under the Apache License 2.0 (`app/src/main/assets/licenses/cactus.txt`). Telly Voice runs Cactus on the TV to understand speech. `app/src/main/jniLibs/armeabi-v7a/libcactus_bin.so` is the unmodified `android-armv7/cactus` program from Cactus release 4.2.2 ([Hugging Face](https://huggingface.co/Cactus-Compute/cactus/tree/main/releases/4.2.2), SHA-256 `f81c9649…ee399cd`), renamed so Android will install it.
+- **Whistle** and **Needle 3**, Cactus Compute's speech and command models, under the Apache License 2.0 (same text as above). They aren't in this repository: Telly downloads them from Hugging Face ([Whistle](https://huggingface.co/Cactus-Compute/whistle), [Needle 3](https://huggingface.co/Cactus-Compute/needle3)) the first time Telly Voice is used.
 
 ## Artwork and fonts
 

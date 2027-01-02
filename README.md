@@ -87,6 +87,7 @@ You'll need JDK 17 and the Android SDK (platform 34). Settings are read from the
 TMDB_READ_ACCESS_TOKEN=eyJ...                           # for picks, search and artwork
 TELLY_CLIPS_URL=http://your-mac.local:8787/clips.json   # optional: the Watch Later feed from tools/clips
 TELLY_MDBLIST_API_KEY=...                               # optional: IMDb and Rotten Tomatoes audience scores
+TELLY_GEMINI_API_KEY=...                                # optional: Gemini help for Telly Voice
 ```
 
 For review scores, get a free personal [MDBList API key](https://mdblist.com/preferences/#api) and rebuild. Telly looks up the movie or show you're viewing in Pick Tonight or the Watch History quick look. It keeps scores on the TV and refreshes them when you revisit a title after 10 days.
@@ -143,7 +144,7 @@ The TV app stays thin on purpose. Anything heavy (identifying clips, curating ar
 
 ## Privacy
 
-Telly keeps its viewing history on the TV, where it reads Watch Next, app usage and what other apps report is playing. Its network requests go to TMDB (titles and artwork), themoviedb.org (where a title streams), Open-Meteo (weather, sent only an approximate position rounded to about 10 km), YouTube (trailers), Instagram (when you open a saved Reel), and your own Mac if you set up Watch Later from clips. If you enable review scores, Telly sends the title's TMDB ID and media type to MDBList to look up its scores.
+Telly keeps its viewing history on the TV, where it reads Watch Next, app usage and what other apps report is playing. Its network requests go to TMDB (titles and artwork), themoviedb.org (where a title streams), Open-Meteo (weather, sent only an approximate position rounded to about 10 km), YouTube (trailers), Instagram (when you open a saved Reel), and your own Mac if you set up Watch Later from clips. If you enable review scores, Telly sends the title's TMDB ID and media type to MDBList to look up its scores. Telly Voice turns speech into text on the TV; the first time you use it, it downloads its speech and command models from Hugging Face. If you build with a Gemini key, the text of what you said (never the audio) goes to Google's Gemini API when Telly isn't sure what you meant, or every time in Cloud mode.
 
 ## Design
 
@@ -157,4 +158,4 @@ Issues and pull requests are welcome. Before changing a screen, read [`DESIGN.md
 
 ## Credits and licence
 
-Telly is MIT-licensed. Data comes from TMDB and JustWatch, art from The Met's open-access collection, and weather from Open-Meteo. Full credits, font licences and trademark notes are in [`NOTICE.md`](NOTICE.md). Telly isn't affiliated with Google, Apple or any streaming service.
+Telly is MIT-licensed. Data comes from TMDB and JustWatch, art from The Met's open-access collection, weather from Open-Meteo, and Telly Voice runs on Cactus Compute's Cactus, Whistle and Needle 3. Full credits, font and software licences and trademark notes are in [`NOTICE.md`](NOTICE.md). Telly isn't affiliated with Google, Apple or any streaming service.
