@@ -121,7 +121,12 @@ adb -s $TV shell cmd notification allow_listener dev.couch.home/dev.couch.home.N
 
 # Make the Home button open Telly, keeping any other accessibility services you use
 adb -s $TV shell 'h=dev.couch.home/dev.couch.home.HomeRedirect; cur=$(settings get secure enabled_accessibility_services); case "$cur" in *$h*) ;; null|"") settings put secure enabled_accessibility_services $h ;; *) settings put secure enabled_accessibility_services "$cur:$h" ;; esac; settings put secure accessibility_enabled 1'
+
+# Optional: make the remote's Mic button open Telly Voice instead of Google Assistant
+adb -s $TV shell cmd role add-role-holder android.app.role.ASSISTANT dev.couch.home
 ```
+
+To give the Mic button back to Google Assistant, run the same command with `com.google.android.katniss`. Telly asks for the microphone the first time you use Telly Voice.
 
 Continue Watching and local weather each have an **Allow** row in Telly's Settings. Force-stopping Telly turns the Home helper off, because Android does this to any accessibility service. If that happens, run the last command again.
 

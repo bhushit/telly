@@ -40,6 +40,7 @@ Both survive app updates (`install -r`) and restarts.
   `adb -s $TV shell 'h=dev.couch.home/dev.couch.home.HomeRedirect; cur=$(settings get secure enabled_accessibility_services); case "$cur" in *$h*) ;; null|"") settings put secure enabled_accessibility_services $h ;; *) settings put secure enabled_accessibility_services "$cur:$h" ;; esac; settings put secure accessibility_enabled 1'`
   This adds the helper to any accessibility services already on, instead of replacing them.
   **Never `am force-stop dev.couch.home`**: Android turns the helper off when its app is force-stopped. If it happens, run the command above again. Telly's Settings → Home Button shows whether it's on.
+- **Telly Voice on the Mic button** (optional). `adb -s $TV shell cmd role add-role-holder android.app.role.ASSISTANT dev.couch.home`. Google Assistant's package is `com.google.android.katniss`; use it in the same command to switch back. Settings → TV → Voice Button shows which one the Mic button opens.
 
 ## Diagnostics on the TV
 
