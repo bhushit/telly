@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/screenshots/banner.png" alt="Telly" width="560">
+  <img src="docs/screenshots/banner.png" alt="Telly's face: two tall black eyes, made from the l's of telly, above a smile" width="560">
 </p>
 
 <p align="center">
@@ -37,7 +37,7 @@ Watching is only part of what a screen this size can do. Telly is meant to grow 
 - **Search** across services, in the Apple TV app's layout: an alphabetical keyboard, voice typing, live results split into *On Your Apps* and *Not on Your Apps*, and people with their best-known titles.
 - **Your apps, your way.** An Apps page with everything installed. Hold OK on any app to add it to Home, remove it or move it in place.
 - **The TV as a painting.** After a few minutes idle, Telly fills the screen with a work from The Met's open-access collection, with the time and the weather (in °F and °C) shown for the first few seconds.
-- **Telly Voice** (new, optional). Press the remote's Mic button from any app and say what you want: "open Netflix", "find Dune", "comedy trailers from Watch Later". Your speech becomes text on the TV with Cactus Compute's small Whistle model. Settings → Home → Voice chooses who works out the command: Needle 3, also on the TV; Gemini; or Needle 3 with Gemini's help when it isn't sure (the default, and Gemini needs your own key). Making the Mic button open Telly is a one-time setup step; Settings → TV → Voice Button shows whether it's on.
+- **Telly Voice** (new, optional). Press the remote's Mic button from any app and Telly's face pops up to listen. Say what you want: "open Netflix", "find Dune", "comedy trailers from Watch Later". Your speech becomes text on the TV with Cactus Compute's small Whistle model. Settings → Home → Voice chooses who works out the command: Needle 3, also on the TV; Gemini; or Needle 3 with Gemini's help when it isn't sure (the default, and Gemini needs your own key). Making the Mic button open Telly is a one-time setup step; Settings → TV → Voice Button shows whether it's on.
 - **Telly as Home, without breaking Google TV.** The Home button opens Telly, while Google's launcher stays installed underneath, so voice search and the remote's app buttons keep working.
 
 | Search | Apps |
